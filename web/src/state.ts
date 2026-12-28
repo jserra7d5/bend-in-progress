@@ -11,6 +11,8 @@ export type SheetSnap = 'peek' | 'half' | 'full'
 /** Phones, held either way. The same rule is in styles.css. */
 const small = matchMedia('(max-width: 800px), (max-height: 500px)')
 export const phone = signal(small.matches)
+/** A phone held sideways has room for the radius bar or the details, not both. */
+const sideways = matchMedia('(max-height: 500px)')
 small.addEventListener('change', () => { phone.value = small.matches })
 
 const core = signal<Project[]>([])
@@ -178,7 +180,7 @@ export function closePlace(): void { place.value = null }
 /** Show an address, lot or clicked spot, then fill in the lot outline when it arrives. */
 export async function showPlace(at: { label?: string; point: LngLat; taxlot?: string }): Promise<void> {
   const next: Place = { label: at.label ?? 'This spot', point: at.point, taxlot: at.taxlot, parcelState: 'loading' }
-  batch(() => { select(null); selectedArea.value = null; place.value = next; showList() })
+  batch(() => { select(null); selectedArea.value = null; place.value = next; if (sideways.matches) tuckBars(); else showList() })
   const query = at.taxlot ? `taxlot=${encodeURIComponent(at.taxlot)}` : `lng=${at.point[0]}&lat=${at.point[1]}`
   const parcel = await fetchJson<Parcel>(`/api/parcel?${query}`).catch(() => undefined)
   if (place.value !== next) return

@@ -76,7 +76,8 @@ const besideMenu = () => (!isMobile() && ['layers', 'legend', 'filters'].include
 /** Keep what the camera is aimed at clear of whatever is open. */
 export const padding = () => {
   const { top, bottom, left } = covered(), edge = isMobile() ? 45 : 60
-  return { top: top + edge, bottom: bottom + (S.basemapOut.peek() ? 110 : edge), left: left + Math.max(edge, besideMenu()), right: edge }
+  // The radius bar sits along the top while there is a spot to measure from.
+  return { top: top + (S.place.peek() ? 118 : edge), bottom: bottom + (S.basemapOut.peek() ? 110 : edge), left: left + Math.max(edge, besideMenu()), right: edge }
 }
 export const openingPadding = () => ({ top: 16, bottom: 16, left: covered().left + Math.max(16, besideMenu()), right: 16 })
 

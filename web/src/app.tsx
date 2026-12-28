@@ -10,6 +10,7 @@ import { MapLayers } from './components/MapLayers.tsx'
 import { Panel } from './components/Panel.tsx'
 import { PlaceView } from './components/PlaceView.tsx'
 import { InView } from './components/ProjectList.tsx'
+import { RadiusBar } from './components/RadiusBar.tsx'
 import { Disclaimer, SourceDialog } from './components/Sources.tsx'
 import { TimeMachine } from './components/TimeMachine.tsx'
 import { Toolbar } from './components/Toolbar.tsx'
@@ -54,6 +55,7 @@ export function App() {
       <Legend />
       <SourceDialog />
       <MapInfo />
+      <RadiusBar />
       <Panel>
         {p ? <Detail key={p.id} p={p} /> : openArea.value ? <AreaView feature={openArea.value.feature} /> : (
           <>

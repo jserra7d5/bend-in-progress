@@ -10,7 +10,7 @@ Choices that would be easy to undo by accident, and why they were made. Newest a
 - **City and parks photos were removed** because their reuse terms are unknown.
 - **Search engines are asked to stay away** (`noindex`) until the city confirms reuse of its data and aerial photos.
 - **Pins react only where they are drawn.** They used to catch the mouse in a larger square.
-- **The buffer is measured from the address or clicked point**, not the lot's edge. An official notice list may need the lot line.
+- **The search radius is measured from the address or clicked point**, not the lot's edge. An official notice list may need the lot line.
 - **The repository is public** because Vercel's free plan only lets several people publish from a public one.
 - **Previews are public and expire after about a month**, which is Vercel's default. They need no login, so they can be shared to try out.
 - **Homes and acres in master plans are copied by hand** into `server/plan-figures.ts`, with a link to each document. They came from summaries, because those sites refuse automated visits, and the page says so until someone checks them. The city's map data has only outlines and names. A figure we couldn't find reads "Not listed", never zero or a guess.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { lotSize } from '../../../shared/layers.ts'
-import { count, RADII } from '../format.ts'
+import { count, radiusLabel } from '../format.ts'
 import { placeDistrict } from '../layers.ts'
 import { closePlace, fetchJson, frameResults, imagery, layers, nearby, place, radius, setFilter, toggleLayer } from '../state.ts'
 import { Icon } from './Icon.tsx'
@@ -17,7 +17,7 @@ function LotsInBuffer({ query }: { query: string }) {
   if (!n) return null
   return (
     <div class="lots-near">
-      <p><b>{count(n, 'tax lot')}</b> inside or touching this buffer</p>
+      <p><b>{count(n, 'tax lot')}</b> inside or touching this circle</p>
       <div class="actions">
         {!layers.value.has('lots') && <button type="button" class="quiet" onClick={() => toggleLayer('lots')}><Icon name="layers" size={18} />Show them</button>}
         <a class="quiet" href={`/api/lots/near?${query}&format=csv`} download><Icon name="down" size={18} />Download list</a>
@@ -47,11 +47,9 @@ export function PlaceView() {
       <div class="actions">
         {imagery.value === null && <button type="button" class="quiet" onClick={() => { imagery.value = 2004 }}><Icon name="camera" size={18} />Aerial photo of this spot in 2004</button>}
       </div>
-      <h3 class="buffer-title">Buffer distance</h3>
-      <div class="segments" role="group" aria-label="Buffer distance">{RADII.map(([r, label]) => <button key={r} type="button" aria-pressed={radius.value === r} onClick={() => { radius.value = r }}>{label}</button>)}</div>
       <LotsInBuffer query={`lng=${here.point[0]}&lat=${here.point[1]}&miles=${radius.value.toFixed(5)}`} />
-      <h3 class="near-title">{count(items.length, 'project')} in this buffer</h3>
-      {items.length ? <Rows key={here.label} items={items} /> : <p class="empty">Nothing this close with these boxes checked. Try a wider buffer.</p>}
+      <h3 class="near-title">{count(items.length, 'project')} within {radiusLabel(radius.value)}</h3>
+      {items.length ? <Rows key={here.label} items={items} /> : <p class="empty">Nothing this close with these boxes checked. Try a wider radius.</p>}
     </section>
   )
 }
