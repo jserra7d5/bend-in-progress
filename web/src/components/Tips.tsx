@@ -31,7 +31,7 @@ export function TipsPage() {
       </ul>
       <h3>Going further</h3>
       <ul>
-        <Tip art={<Tool name="map" />} title="Go back in time">Open Basemap and pick a year to see the city’s aerial photo. The play button runs from 2004 to 2026.</Tip>
+        <Tip art={<Tool name="map" />} title="Go back in time">Open Basemap and pick a year to see the city’s aerial photo. The play button runs from 2004 to 2026. Close in, the newest photo comes up by itself; choose Map if you’d rather keep the street map.</Tip>
         <Tip art={<><Tool name="filter" /><Tool name="list" /></>} title="Narrow the list">Filters narrows projects by stage, neighborhood, size, value and date. Project Details lists only what’s in view, so moving the map changes it.</Tip>
         <Tip art={<Tool name="table" />} title="Work with the data">Open Table and choose a column heading to sort by it. You can download it as a spreadsheet (CSV) or for mapping software (GeoJSON).</Tip>
         <Tip art={<Tool name="link" />} title="Share what you see">Copy the web address. It keeps the open project, filters, layers and photo year, but not an address you searched for or how far you’ve zoomed.</Tip>

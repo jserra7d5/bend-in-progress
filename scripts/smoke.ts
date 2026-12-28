@@ -69,8 +69,11 @@ async function visit(device: string, browser: Browser, options: BrowserContextOp
     await page.locator('.detail h2').waitFor()
     await page.waitForTimeout(1200)
     await page.screenshot({ path: `${shots}/${device}-3-project.png` })
-    // Close in, project names show, and the zoom buttons should keep the open project in sight.
-    for (let i = 0; i < 2; i++) { await page.click('.maplibregl-ctrl-zoom-in, .leaflet-control-zoom-in'); await page.waitForTimeout(700) }
+    // Close in, project names show over the newest photo, and the zoom buttons should keep the open project in sight.
+    const photo = page.locator('.time button[aria-pressed=true][aria-label*="2026"]')
+    for (let i = 0; i < 4 && !(await photo.count()); i++) { await page.click('.maplibregl-ctrl-zoom-in, .leaflet-control-zoom-in'); await page.waitForTimeout(900) }
+    if (!(await photo.count())) problems.push('zooming in did not bring up the newest photo')
+    await page.waitForTimeout(1500)
     await page.screenshot({ path: `${shots}/${device}-close.png` })
     // Find a master plan by name and read about it.
     await search('Petrosa')

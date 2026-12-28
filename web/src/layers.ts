@@ -171,7 +171,6 @@ export const districtNames = computed((): FeatureCollection => ({
 
 /** Master plans cover whole neighborhoods, so their names can show a little sooner than other projects'. */
 export const PLAN_NAME_ZOOM = 14.7
-export const PROJECT_NAME_ZOOM = 15.5
 /** Each master plan's name goes under its pin. */
 export const planNames = computed((): FeatureCollection => ({
   type: 'FeatureCollection',

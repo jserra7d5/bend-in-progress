@@ -7,8 +7,8 @@ import { AREA_LAYERS } from '../../shared/layers.ts'
 import type { LngLat, Project } from '../../shared/types.ts'
 import { CATEGORY } from './categories.ts'
 import { radiusLabel } from './format.ts'
-import { AREA_DRAW, areaAt, areaNames, BUFFER_COLOR, districtNames, labelPoints, layerData, LAYER_STYLE, LOT_ZOOM, lotsShown, openArea, plainMap, PLAN_NAME_ZOOM, planNames, PROJECT_NAME_ZOOM, zoomToLots } from './layers.ts'
-import { circleAround, CITY_VIEW, covered, IMAGERY, openingPadding, padding, TILES } from './map.ts'
+import { AREA_DRAW, areaAt, areaNames, BUFFER_COLOR, districtNames, labelPoints, layerData, LAYER_STYLE, LOT_ZOOM, lotsShown, openArea, plainMap, PLAN_NAME_ZOOM, planNames, zoomToLots } from './layers.ts'
+import { circleAround, CITY_VIEW, covered, IMAGERY, openingPadding, padding, PHOTO_OPACITY, TILES } from './map.ts'
 import * as S from './state.ts'
 
 const flip = ([lng, lat]: LngLat): L.LatLngTuple => [lat, lng]
@@ -186,7 +186,7 @@ export function createBasicMap(container: HTMLElement): () => void {
         taken.push(spot)
         label(at, S.zoom.value >= 12.3 ? `${f.properties!.name}\n${f.properties!.label}` : f.properties!.name, `area ${f.properties!.layer ?? 'plan'}`).addTo(groups.areaNames)
       }
-      if (S.zoom.value < PROJECT_NAME_ZOOM) return
+      if (S.zoom.value < S.PROJECT_NAME_ZOOM) return
       for (const p of S.inView.value) {
         if (p.category === 'plans') continue
         const spot = map.latLngToContainerPoint(flip(p.point))
@@ -234,7 +234,7 @@ export function createBasicMap(container: HTMLElement): () => void {
       const old = air
       air = undefined
       if (!photo) { old?.remove(); return }
-      air = L.tileLayer(`${TILES}/${photo.service}/MapServer/tile/{z}/{y}/{x}`, { minZoom: photo.minzoom, maxZoom: 20 }).addTo(map)
+      air = L.tileLayer(`${TILES}/${photo.service}/MapServer/tile/{z}/{y}/{x}`, { minZoom: photo.minzoom, maxZoom: 20, opacity: PHOTO_OPACITY }).addTo(map)
       // Keep the previous year underneath until this one has loaded, so there is no flash.
       if (old) { air.once('load', () => old.remove()); setTimeout(() => old.remove(), 4000) }
       if (map.getZoom() < 14 && !S.framed()) map.flyTo(map.getCenter(), 15, { duration: 0.8 })

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { lotSize } from '../../../shared/layers.ts'
 import { count, radiusLabel } from '../format.ts'
 import { placeDistrict } from '../layers.ts'
-import { closePlace, fetchJson, frameResults, imagery, layers, nearby, place, radius, setFilter, toggleLayer } from '../state.ts'
+import { chosenPhoto, closePlace, fetchJson, frameResults, imagery, layers, nearby, place, radius, setFilter, toggleLayer } from '../state.ts'
 import { Icon } from './Icon.tsx'
 import { Rows } from './ProjectList.tsx'
 
@@ -45,7 +45,7 @@ export function PlaceView() {
       )}
       {district && <p class="lot">In the {district.replace(/ District$/, '')} neighborhood district. <button type="button" class="linkish" onClick={() => { setFilter({ districts: [district] }); closePlace(); if (!layers.value.has('districts')) toggleLayer('districts'); frameResults.value++ }}>See all its projects</button></p>}
       <div class="actions">
-        {imagery.value === null && <button type="button" class="quiet" onClick={() => { imagery.value = 2004 }}><Icon name="camera" size={18} />Aerial photo of this spot in 2004</button>}
+        {imagery.value !== 2004 && <button type="button" class="quiet" onClick={() => { chosenPhoto.value = 2004 }}><Icon name="camera" size={18} />Aerial photo of this spot in 2004</button>}
       </div>
       <LotsInBuffer query={`lng=${here.point[0]}&lat=${here.point[1]}&miles=${radius.value.toFixed(5)}`} />
       <h3 class="near-title">{count(items.length, 'project')} within {radiusLabel(radius.value)}</h3>
