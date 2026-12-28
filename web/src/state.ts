@@ -68,7 +68,8 @@ export const sheet = signal<SheetSnap>('half')
 /** The details and the basemap bar stay out of the way until asked for, or until a link needs them. */
 export const listOut = signal(asked.has('area'))
 export const basemapOut = signal(imagery.peek() !== null)
-export const sourcesOpen = signal(false)
+export type PageId = 'sources' | 'tips'
+export const page = signal<PageId | null>(null)
 export const infoOpen = signal(true)
 /** Clear the way when someone moves the map. On a phone everything goes back to the toolbar. */
 export function tuckBars(): void {

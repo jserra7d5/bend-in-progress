@@ -23,4 +23,5 @@ Choices that would be easy to undo by accident, and why they were made. Newest a
 - **City data names the major streets until zoom 13.** The basemap has almost none that far out.
 - **The map can't be turned or tilted.** The compass button was removed on request, and without it a turned map has no obvious way back.
 - **Names wait for room.** A neighborhood's name shows once it fits inside its outline, and a master plan's only from zoom 15. Both used to cover the map at the opening view.
-- **The disclaimer and the map credits share one "i" button**, open on arrival so everyone sees it once. OpenStreetMap requires its credit, so don't drop it. It also says the site is unofficial, because the project panel that says so starts hidden.
+- **The "i" box holds the disclaimer, the "unofficial" note, and links to the sources and tips.** It is open on arrival so everyone sees it once, because the project panel that also says "unofficial" starts hidden.
+- **The small street map credit in the corner has to stay.** OpenStreetMap, OpenMapTiles and OpenFreeMap require it on the map itself. Everything else is listed under Sources.

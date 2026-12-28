@@ -35,6 +35,12 @@ async function visit(device: string, browser: Browser, options: BrowserContextOp
     await page.locator('.maplibregl-canvas, .leaflet-container').first().waitFor()
     await page.waitForTimeout(1500)
     await page.screenshot({ path: `${shots}/${device}-1-start.png` })
+    if (!(await page.locator('#map-info').isVisible())) await page.click('.map-info > button')
+    await page.click('#map-info button:has-text("Map tips")')
+    await page.locator('dialog.tips').waitFor()
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: `${shots}/${device}-tips.png` })
+    await page.click('dialog.tips .icon-btn')
     for (const [name, box] of [['Legend', '.legend'], ['Filters', '.menu.filters'], ['Table', '.menu.table']] as const) {
       await tool(name)
       await page.locator(box).waitFor()

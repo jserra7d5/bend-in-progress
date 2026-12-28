@@ -11,8 +11,9 @@ import { Panel } from './components/Panel.tsx'
 import { PlaceView } from './components/PlaceView.tsx'
 import { InView } from './components/ProjectList.tsx'
 import { RadiusBar } from './components/RadiusBar.tsx'
-import { Disclaimer, SourceDialog } from './components/Sources.tsx'
+import { Disclaimer, SourcesPage } from './components/Sources.tsx'
 import { TimeMachine } from './components/TimeMachine.tsx'
+import { TipsPage } from './components/Tips.tsx'
 import { Toolbar } from './components/Toolbar.tsx'
 import { openArea, startLayers } from './layers.ts'
 import { startMap } from './map.ts'
@@ -53,7 +54,8 @@ export function App() {
       <DataTable />
       <FilterMenu />
       <Legend />
-      <SourceDialog />
+      <SourcesPage />
+      <TipsPage />
       <MapInfo />
       <RadiusBar />
       <Panel>
