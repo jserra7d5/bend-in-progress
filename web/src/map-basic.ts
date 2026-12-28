@@ -7,7 +7,7 @@ import { AREA_LAYERS } from '../../shared/layers.ts'
 import type { LngLat, Project } from '../../shared/types.ts'
 import { CATEGORY } from './categories.ts'
 import { radiusLabel } from './format.ts'
-import { AREA_DRAW, areaAt, areaNames, BUFFER_COLOR, districtNames, labelPoints, layerData, LAYER_STYLE, LOT_ZOOM, lotsShown, openArea, plainMap, PLAN_NAME_ZOOM, planNames, zoomToLots } from './layers.ts'
+import { AREA_DRAW, areaAt, areaNames, BUFFER_COLOR, districtNames, labelPoints, layerData, LAYER_STYLE, LOT_ZOOM, lotsShown, openArea, plainMap, PLAN_NAME_ZOOM, planNames, PROJECT_NAME_ZOOM, zoomToLots } from './layers.ts'
 import { circleAround, CITY_VIEW, covered, IMAGERY, openingPadding, padding, TILES } from './map.ts'
 import * as S from './state.ts'
 
@@ -17,6 +17,12 @@ const box = (b: [LngLat, LngLat]): L.LatLngBoundsExpression => [flip(b[0]), flip
 /** The same map without WebGL, for browsers with graphics acceleration turned off. */
 export function createBasicMap(container: HTMLElement): () => void {
   const map = L.map(container, { attributionControl: false, preferCanvas: true, minZoom: 9, maxZoom: 20, zoomControl: false })
+  const zoomBy = (step: number) => {
+    const at = S.zoomTarget()
+    return map.setZoomAround(at ? flip(at) : map.getCenter(), map.getZoom() + step)
+  }
+  map.zoomIn = () => zoomBy(1)
+  map.zoomOut = () => zoomBy(-1)
   L.control.zoom({ position: 'topright' }).addTo(map)
   L.control.scale({ position: 'bottomleft', metric: false, maxWidth: 130 }).addTo(map)
   map.on('dragstart', S.tuckBars)
@@ -173,6 +179,15 @@ export function createBasicMap(container: HTMLElement): () => void {
         if (taken.some((t) => Math.abs(t.x - spot.x) < 100 && Math.abs(t.y - spot.y) < 36)) continue
         taken.push(spot)
         label(at, S.zoom.value >= 12.3 ? `${f.properties!.name}\n${f.properties!.label}` : f.properties!.name, `area ${f.properties!.layer ?? 'plan'}`).addTo(groups.areaNames)
+      }
+      if (S.zoom.value < PROJECT_NAME_ZOOM) return
+      for (const p of S.inView.value) {
+        if (p.category === 'plans') continue
+        const spot = map.latLngToContainerPoint(flip(p.point))
+        if (taken.some((t) => Math.abs(t.x - spot.x) < 150 && Math.abs(t.y - spot.y) < 56)) continue
+        taken.push(spot)
+        const name = label(flip(p.point), p.title, 'project').setZIndexOffset(1000).addTo(groups.areaNames)
+        name.getElement()!.style.color = CATEGORY[p.category].color
       }
     }),
     effect(() => {

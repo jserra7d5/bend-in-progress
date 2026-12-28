@@ -112,6 +112,14 @@ export const inView = computed(() => {
   return visible.value.filter(({ point: [x, y], category }) => category !== 'cameras' && x >= w && x <= e && y >= s && y <= n).sort(significance)
 })
 
+/** Where the zoom buttons aim: whatever is open if it can be seen, or else the middle of the map that isn't covered. */
+export function zoomTarget(): LngLat | undefined {
+  const box = viewBounds.peek()
+  if (!box) return undefined
+  const [[w, s], [e, n]] = box, at = selected.peek()?.point ?? place.peek()?.point
+  return at && at[0] >= w && at[0] <= e && at[1] >= s && at[1] <= n ? at : [(w + e) / 2, (s + n) / 2]
+}
+
 export const nearby = computed(() => {
   const here = place.value
   if (!here) return []

@@ -8,7 +8,7 @@ import { lotSize } from '../../shared/layers.ts'
 import { CATEGORIES, type LngLat, type Project } from '../../shared/types.ts'
 import { CATEGORY } from './categories.ts'
 import { radiusLabel } from './format.ts'
-import { areaAt, lotsShown, openArea } from './layers.ts'
+import { areaAt, lotsShown, openArea, PROJECT_NAME_ZOOM } from './layers.ts'
 import { addReferenceLayers } from './map-layers.ts'
 import * as S from './state.ts'
 
@@ -105,6 +105,9 @@ function createMap(container: HTMLElement): () => void {
   // North is always up: turning or tilting by accident is easy on a phone, and there is no button to undo it.
   map.touchZoomRotate.disableRotation()
   map.keyboard.disableRotation()
+  const zoomBy = (step: number) => (options?: maplibregl.AnimationOptions, event?: unknown) => map.zoomTo(map.getZoom() + step, { ...options, around: S.zoomTarget() }, event)
+  map.zoomIn = zoomBy(1)
+  map.zoomOut = zoomBy(-1)
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), 'top-right')
   map.addControl(new maplibregl.ScaleControl({ maxWidth: 130, unit: 'imperial' }), 'bottom-left')
@@ -149,6 +152,15 @@ function createMap(container: HTMLElement): () => void {
       },
     })
     const pinLayout = { 'icon-image': ['concat', 'pin-', ['get', 'category']], 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 10.5, 0.55, 14, 1] } as maplibregl.SymbolLayerSpecification['layout']
+    // Under the pins, so pins keep their place and names fit around them, the most valuable projects first.
+    for (const source of ['dots', 'points']) map.addLayer({
+      id: `names-${source}`, type: 'symbol', source, minzoom: PROJECT_NAME_ZOOM, filter: ['!=', ['get', 'category'], 'plans'],
+      layout: {
+        'text-field': ['get', 'title'], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 16, 12.5, 18, 15], 'text-max-width': 11, 'text-line-height': 1.1, 'text-padding': 3,
+        'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': emphasis('', 2.3, 1.35), 'text-justify': 'auto', 'symbol-sort-key': ['-', 0, ['get', 'size']],
+      },
+      paint: { 'text-color': colorByCategory, 'text-halo-color': '#fff', 'text-halo-width': 2.2 },
+    })
     map.addLayer({ id: 'pin-development', type: 'symbol', source: 'dots', minzoom: 13.2, filter: ['==', ['get', 'category'], 'development'], layout: pinLayout, paint: { 'icon-opacity': fade(0, 1) } })
     map.addLayer({ id: 'pins', type: 'symbol', source: 'points', layout: pinLayout })
     map.addLayer({ id: 'chosen-halo', type: 'circle', source: 'chosen', paint: { 'circle-radius': 25, 'circle-radius-transition': { duration: 260 }, 'circle-color': '#fff', 'circle-opacity': 0.9, 'circle-stroke-color': colorByCategory, 'circle-stroke-width': 3 } })
@@ -171,6 +183,8 @@ function createMap(container: HTMLElement): () => void {
         const p = S.selected.value
         src('chosen').setData(p ? collection([toPoint(p)]) : EMPTY)
         const id = p?.id ?? ''
+        // Leave room for the larger ring around the open one.
+        for (const names of ['names-dots', 'names-points']) map.setLayoutProperty(names, 'text-radial-offset', emphasis(id, 2.3, 1.35))
         map.setPaintProperty('shape-line', 'line-opacity', emphasis(id, 1, id ? 0.3 : 0.75))
         map.setPaintProperty('shape-fill', 'fill-opacity', emphasis(id, 0.35, id ? 0.07 : 0.14))
         if (p) {

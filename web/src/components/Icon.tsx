@@ -19,6 +19,9 @@ const PATHS = {
   search: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500 20.500 20.500',
   close: 'M6 6l12 12M18 6 6 18',
   back: 'M14.500 5.500 8 12l6.500 6.500',
+  target: 'M12 6a6 6 0 1 0 0 12a6 6 0 0 0 0-12M12 2v4M12 18v4M2 12h4M18 12h4M12 11.500v1',
+  radius: 'M12 3.500a8.500 8.500 0 1 0 0 17a8.500 8.500 0 0 0 0-17M12 11.950v.1M14.500 9.500l3.500-3.500',
+  drag: 'M12 3v18M8.500 6.500 12 3l3.500 3.500M8.500 17.500 12 21l3.500-3.500',
   info: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 11v5M12 7.500v.01',
   out: 'M9 5H5v14h14v-4M13 4h7v7M20 4l-9 9',
   play: 'M8 5.500v13l10-6.500z',
@@ -27,6 +30,7 @@ const PATHS = {
   link: 'M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1',
 } as const
 
-export const Icon = ({ name, size = 20 }: { name: keyof typeof PATHS; size?: number }) => (
+export type IconName = keyof typeof PATHS
+export const Icon = ({ name, size = 20 }: { name: IconName; size?: number }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>
 )

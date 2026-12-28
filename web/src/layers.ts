@@ -169,8 +169,9 @@ export const districtNames = computed((): FeatureCollection => ({
   features: districtSpots.value.filter((d) => zoom.value >= d.zoom).map((d) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: d.point }, properties: { name: d.name } })),
 }))
 
-/** Project names stay off the map until close in; master plans cover enough ground to need one then. */
+/** Master plans cover whole neighborhoods, so their names can show a little sooner than other projects'. */
 export const PLAN_NAME_ZOOM = 15
+export const PROJECT_NAME_ZOOM = 16
 /** Each master plan's name goes under its pin. */
 export const planNames = computed((): FeatureCollection => ({
   type: 'FeatureCollection',
