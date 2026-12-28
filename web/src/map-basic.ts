@@ -2,7 +2,7 @@ import { batch, effect } from '@preact/signals'
 import type { FeatureCollection, Point } from 'geojson'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { anchor, bounds, vertices } from '../../shared/geo.ts'
+import { anchor, bounds, labelPlaces, vertices } from '../../shared/geo.ts'
 import { AREA_LAYERS } from '../../shared/layers.ts'
 import type { LngLat, Project } from '../../shared/types.ts'
 import { CATEGORY } from './categories.ts'
@@ -81,7 +81,9 @@ export function createBasicMap(container: HTMLElement): () => void {
   }
   const groups = { streets: L.layerGroup().addTo(map), lots: L.layerGroup().addTo(map), districts: L.layerGroup().addTo(map), zoning: L.layerGroup().addTo(map), areas: L.layerGroup().addTo(map), districtNames: L.layerGroup().addTo(map), areaNames: L.layerGroup().addTo(map) }
 
-  /** Tax lot numbers that fit inside their lots, for what's on screen. */
+  /** Middles of the project names on screen. */
+  let named: L.Point[] = []
+  /** Tax lot numbers that fit inside their lots, for what's on screen, moved within the lot if a project's name is in the way. */
   const nameLots = (lots: FeatureCollection) => {
     if (map.getZoom() < 17) return
     const screen = map.getBounds()
@@ -90,7 +92,10 @@ export function createBasicMap(container: HTMLElement): () => void {
       if (!screen.intersects(box([sw, ne]))) continue
       const a = map.latLngToContainerPoint(flip(sw)), b = map.latLngToContainerPoint(flip(ne)), at = anchor(geometry)
       if (!at || !properties || b.x - a.x < 34 || a.y - b.y < 14) continue
-      label(flip(at), b.x - a.x > 66 && a.y - b.y > 30 ? `${properties.map}\n${properties.num}` : properties.num, 'lot-no').addTo(groups.lots)
+      const full = b.x - a.x > 66 && a.y - b.y > 30, [w, h] = full ? [62, 28] : [34, 14]
+      const clear = (p: LngLat) => { const q = map.latLngToContainerPoint(flip(p)); return !named.some((t) => Math.abs(t.x - q.x) < 75 + w / 2 && Math.abs(t.y - q.y) < 20 + h / 2) }
+      const spot = clear(at) ? at : labelPlaces(geometry, w, h, map.getZoom() - 1).find(clear)
+      if (spot) label(flip(spot), full ? `${properties.map}\n${properties.num}` : properties.num, 'lot-no').addTo(groups.lots)
     }
   }
   /** Over photos the basemap's names are hidden, so write our own along each street. */
@@ -171,6 +176,7 @@ export function createBasicMap(container: HTMLElement): () => void {
     }),
     effect(() => {
       groups.areaNames.clearLayers()
+      named = []
       S.viewBounds.value
       const taken = S.layers.value.has('districts') ? districtNames.value.features.map((f) => map.latLngToContainerPoint(flip((f.geometry as Point).coordinates as LngLat))) : []
       for (const f of [...areaNames.value.features, ...(S.zoom.value >= PLAN_NAME_ZOOM ? planNames.value.features : [])]) {
@@ -186,6 +192,7 @@ export function createBasicMap(container: HTMLElement): () => void {
         const spot = map.latLngToContainerPoint(flip(p.point))
         if (taken.some((t) => Math.abs(t.x - spot.x) < 150 && Math.abs(t.y - spot.y) < 56)) continue
         taken.push(spot)
+        named.push(spot.add([0, 32]))
         const name = label(flip(p.point), p.title, 'project').setZIndexOffset(1000).addTo(groups.areaNames)
         name.getElement()!.style.color = CATEGORY[p.category].color
       }
@@ -208,6 +215,8 @@ export function createBasicMap(container: HTMLElement): () => void {
     }),
     effect(() => {
       S.viewBounds.value
+      // Project names are placed first, in the effect above.
+      S.inView.value
       groups.lots.clearLayers()
       if (!S.layers.value.has('lots') || S.zoom.value < LOT_ZOOM) return
       const data = layerData.lots.value

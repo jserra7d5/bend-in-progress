@@ -22,6 +22,6 @@ Choices that would be easy to undo by accident, and why they were made. Newest a
 - **The UGB is a wide line with the city limits as thin dashes on top**, because they follow the same edge for miles.
 - **City data names the major streets until zoom 13.** The basemap has almost none that far out.
 - **The map can't be turned or tilted.** The compass button was removed on request, and without it a turned map has no obvious way back.
-- **Names wait for room.** A neighborhood's name shows once it fits inside its outline, a master plan's from zoom 15, and other projects' from zoom 16. The first two used to cover the map at the opening view.
+- **Names wait for room.** A neighborhood's name shows once it fits inside its outline, a master plan's from zoom 14.7, and other projects' from zoom 15.5. A lot number in the way of a project's name moves to another spot inside its lot, or drops out if there is none. The first two used to cover the map at the opening view.
 - **The "i" box holds the disclaimer, the "unofficial" note, and links to the sources and tips.** It is open on arrival so everyone sees it once, because the project panel that also says "unofficial" starts hidden.
 - **The small street map credit in the corner has to stay.** OpenStreetMap, OpenMapTiles and OpenFreeMap require it on the map itself. Everything else is listed under Sources.

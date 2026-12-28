@@ -1,7 +1,7 @@
 import { effect } from '@preact/signals'
 import type * as maplibregl from 'maplibre-gl'
 import { AREA_LAYERS } from '../../shared/layers.ts'
-import { AREA_DRAW, areaNames, BUFFER_COLOR, districtNames, labelPoints, layerData, LAYER_STYLE, LOT_NUMBER_ZOOM, LOT_ZOOM, mainStreets, NOTHING, openArea, PLAN_NAME_ZOOM, planNames, zoomToLots } from './layers.ts'
+import { AREA_DRAW, areaNames, BUFFER_COLOR, districtNames, labelPoints, layerData, LAYER_STYLE, LOT_LABEL_ZOOMS, LOT_NUMBER_ZOOM, LOT_TEXT, LOT_ZOOM, lotNumbers, mainStreets, NOTHING, openArea, PLAN_NAME_ZOOM, planNames, zoomToLots } from './layers.ts'
 import * as S from './state.ts'
 
 type Paint<T extends maplibregl.LayerSpecification['type']> = Extract<maplibregl.LayerSpecification, { type: T }>['paint']
@@ -16,7 +16,7 @@ const byZoom = (...stops: number[]) => ['interpolate', ['linear'], ['zoom'], ...
 const BASEMAP_NAMES = 13
 
 export function addReferenceLayers(map: maplibregl.Map, firstLabel: string | undefined): () => void {
-  for (const id of ['zoning', 'zoning-names', 'lots', 'districts', 'district-names', 'radius', 'parcel', ...AREA_LAYERS, 'area-names', 'area-open', 'main-streets', 'plan-names']) map.addSource(id, { type: 'geojson', data: NOTHING, ...(id === 'lots' && { tolerance: 0.1, maxzoom: 17 }) })
+  for (const id of ['zoning', 'zoning-names', 'lots', 'lot-numbers', 'districts', 'district-names', 'radius', 'parcel', ...AREA_LAYERS, 'area-names', 'area-open', 'main-streets', 'plan-names']) map.addSource(id, { type: 'geojson', data: NOTHING, ...(id === 'lots' && { tolerance: 0.1, maxzoom: 17 }) })
   const line = (id: string, source: string, paint: Paint<'line'>, extra: object = {}) =>
     map.addLayer({ id, type: 'line', source, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint, ...extra }, firstLabel)
 
@@ -61,10 +61,11 @@ export function addReferenceLayers(map: maplibregl.Map, firstLabel: string | und
   }, firstLabel)
   // The short number fits inside a lot first; the full one takes over once there is room for it.
   map.addLayer({
-    id: 'lots-names', type: 'symbol', source: 'lots', minzoom: LOT_NUMBER_ZOOM,
+    id: 'lots-names', type: 'symbol', source: 'lot-numbers', minzoom: LOT_NUMBER_ZOOM,
     layout: {
-      'text-field': ['step', ['zoom'], ['get', 'num'], 17.6, ['case', ['==', ['get', 'map'], ''], ['get', 'num'], ['concat', ['get', 'map'], '\n', ['get', 'num']]]],
-      'text-font': BOLD, 'text-size': byZoom(LOT_NUMBER_ZOOM, 10, 18, 12.5, 20, 16), 'text-padding': 1, 'text-line-height': 1.1,
+      'text-field': ['step', ['zoom'], ['get', 'num'], LOT_TEXT.fullFrom, ['case', ['==', ['get', 'map'], ''], ['get', 'num'], ['concat', ['get', 'map'], '\n', ['get', 'num']]]],
+      'text-font': BOLD, 'text-size': byZoom(...LOT_TEXT.sizes), 'text-padding': 1, 'text-line-height': LOT_TEXT.lineHeight, 'text-justify': 'center',
+      'text-variable-anchor-offset': ['step', ['zoom'], ...LOT_LABEL_ZOOMS.flatMap((z, i) => [...(i ? [z] : []), ['get', `o${z}`]])] as unknown as maplibregl.ExpressionSpecification,
     },
     paint: { 'text-color': '#a00050', 'text-halo-color': '#fff', 'text-halo-width': 2 },
   }, firstLabel)
@@ -96,6 +97,7 @@ export function addReferenceLayers(map: maplibregl.Map, firstLabel: string | und
   const show = (ids: string[], on: boolean) => { for (const id of ids) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none') }
   const stops = [
     effect(() => { src('lots').setData(layerData.lots.value) }),
+    effect(() => { src('lot-numbers').setData(lotNumbers.value) }),
     effect(() => { src('zoning').setData(layerData.zoning.value); src('zoning-names').setData(labelPoints(layerData.zoning.value)) }),
     effect(() => { src('districts').setData(layerData.districts.value) }),
     effect(() => { src('district-names').setData(districtNames.value) }),

@@ -156,7 +156,7 @@ function createMap(container: HTMLElement): () => void {
     for (const source of ['dots', 'points']) map.addLayer({
       id: `names-${source}`, type: 'symbol', source, minzoom: PROJECT_NAME_ZOOM, filter: ['!=', ['get', 'category'], 'plans'],
       layout: {
-        'text-field': ['get', 'title'], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 16, 12.5, 18, 15], 'text-max-width': 11, 'text-line-height': 1.1, 'text-padding': 3,
+        'text-field': ['get', 'title'], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], PROJECT_NAME_ZOOM, 12, 18, 15], 'text-max-width': 11, 'text-line-height': 1.1, 'text-padding': 3,
         'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': emphasis('', 2.3, 1.35), 'text-justify': 'auto', 'symbol-sort-key': ['-', 0, ['get', 'size']],
       },
       paint: { 'text-color': colorByCategory, 'text-halo-color': '#fff', 'text-halo-width': 2.2 },

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { toGeoJson } from '../server/lib/arcgis.ts'
-import { anchor, inPolygon, joinLines, labelSpot, milesBetween } from '../shared/geo.ts'
+import { anchor, inPolygon, joinLines, labelPlaces, labelSpot, milesBetween } from '../shared/geo.ts'
 import type { LngLat } from '../shared/types.ts'
 
 const outer: LngLat[] = [[0, 0], [0, 4], [4, 4], [4, 0], [0, 0]] // clockwise
@@ -34,4 +34,17 @@ it('puts a label in the roomy part of an area, from the zoom where it fits', () 
   expect(spot.zoom).toBeGreaterThan(5.7)
   expect(spot.zoom).toBeLessThan(6.1)
   expect(labelSpot(shape, 160, 80)!.zoom).toBeCloseTo(spot.zoom + 1)
+})
+
+it('finds other places for a lot number, all inside the lot', () => {
+  // An L: a tall west arm and a short south arm. At zoom 9.5 a degree is about 1,030 pixels.
+  const lot = { type: 'Polygon' as const, coordinates: [[[0, 0], [1, 0], [1, 0.4], [0.4, 0.4], [0.4, 1], [0, 1], [0, 0]]] }
+  const [north, south, west, east] = labelPlaces(lot, 200, 60, 9.5)
+  expect(north![1]).toBeGreaterThan(0.9)
+  expect(north![0]).toBeLessThan(0.4)
+  expect(south![1]).toBeLessThan(0.1)
+  expect(west![0]).toBeLessThan(0.2)
+  expect(east![0]).toBeGreaterThan(0.8)
+  expect(east![1]).toBeLessThan(0.4)
+  expect(labelPlaces(lot, 2000, 60, 9.5)).toEqual([])
 })

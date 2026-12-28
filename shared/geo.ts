@@ -133,3 +133,24 @@ export function labelSpot(g: Geometry, width: number, height: number): { point: 
   // The whole world is 512 pixels wide at zoom 0.
   return point && { point, zoom: Math.log2(360 / 512 / room) }
 }
+
+/**
+ * Other spots inside a lot where a label of this size (screen pixels) would fit at this map zoom:
+ * the furthest north, south, west and east of them. Empty when the lot has no room to spare.
+ */
+export function labelPlaces(g: Geometry, width: number, height: number, zoom: number): LngLat[] {
+  const box = bounds(vertices(g))
+  if (!box) return []
+  const [[w, s], [e, n]] = box, degrees = 360 / 512 / 2 ** zoom
+  const halfW = (width / 2) * degrees, halfH = (height / 2) * degrees * Math.cos(((s + n) / 2) * RAD)
+  if (e - w < 2 * halfW || n - s < 2 * halfH) return []
+  const steps = 14, fits: LngLat[] = []
+  for (let i = 0; i <= steps; i++) for (let j = 0; j <= steps; j++) {
+    const x = w + halfW + ((e - w - 2 * halfW) * i) / steps, y = s + halfH + ((n - s - 2 * halfH) * j) / steps
+    // Nudged in a hair, because a corner exactly on the line can count as outside.
+    if ([-0.98, 0, 0.98].every((dx) => [-0.98, 0.98].every((dy) => inPolygon([x + dx * halfW, y + dy * halfH], g)))) fits.push([x, y])
+  }
+  if (!fits.length) return []
+  const most = (rank: (p: LngLat) => number) => fits.reduce((best, p) => (rank(p) > rank(best) ? p : best))
+  return [most((p) => p[1]), most((p) => -p[1]), most((p) => -p[0]), most((p) => p[0])]
+}
