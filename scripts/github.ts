@@ -17,29 +17,33 @@ export const pullFor = (branch: string): Pull | undefined =>
 export const openPull = (branch: string, title: string): Pull =>
   pullFor(branch) ?? github<Pull>('pulls', { head: branch, base: 'main', title, body: 'Opened by `npm run share`. The Vercel comment below has the preview link.' })
 
-/** Wait for Vercel to finish building a commit, and return its address. */
-export async function deployed(sha: string): Promise<string> {
+/** Wait for Vercel to finish building a commit. It reports through the commit's status, not GitHub's deployment records. */
+export async function deployed(sha: string): Promise<void> {
+  console.log(`..  waiting for Vercel to build ${sha.slice(0, 7)} (usually under a minute)`)
   for (let i = 0; i < 60; i++) {
-    for (const d of github<{ id: number; creator: { login: string } }[]>(`deployments?sha=${sha}`)) {
-      const [s] = github<{ state: string; environment_url: string }[]>(`deployments/${d.id}/statuses`)
-      if (s?.state === 'success' && s.environment_url) return s.environment_url
-      if (s?.state === 'failure' || s?.state === 'error') stop(`Vercel could not build ${sha.slice(0, 7)}. The live site is unaffected. ${blocked(sha)}`)
-    }
-    const why = blocked(sha)
-    if (why) stop(`Vercel did not deploy ${sha.slice(0, 7)}. The live site is unaffected. ${why}`)
+    const { statuses } = github<{ statuses: { state: string; context: string; description: string; target_url: string }[] }>(`commits/${sha}/status`)
+    const s = statuses.find((s) => s.context === 'Vercel')
+    if (s?.state === 'success') return
+    if (s?.state === 'failure' || s?.state === 'error') stop(`Vercel did not deploy ${sha.slice(0, 7)}. The live site is unaffected. ${s.description} ${s.target_url}`)
     await sleep(5000)
   }
-  return stop(`Vercel had not finished ${sha.slice(0, 7)} after 5 minutes. The live site is unaffected; try again shortly.`)
+  stop(`Vercel had not finished ${sha.slice(0, 7)} after 5 minutes. The live site is unaffected; try again shortly.`)
 }
 
-function blocked(sha: string): string {
-  const { statuses } = github<{ statuses: { state: string; context: string; description: string; target_url: string }[] }>(`commits/${sha}/status`)
-  const bad = statuses.find((s) => /vercel/i.test(s.context) && /failure|error/.test(s.state))
-  return bad ? `${bad.description} ${bad.target_url}` : ''
+/** The preview address Vercel posts on a pull request. Only Vercel's own comment counts: anyone could write a link. */
+export async function previewUrl(pull: Pull): Promise<string> {
+  for (let i = 0; i < 12; i++) {
+    const comments = github<{ user: { login: string }; body: string }[]>(`issues/${pull.number}/comments`)
+    const url = comments.find((c) => c.user.login === 'vercel[bot]')?.body.match(/\[Preview\]\((https:\/\/[\w.-]+\.vercel\.app)\)/)?.[1]
+    if (url) return url
+    await sleep(5000)
+  }
+  return stop(`Vercel built the preview but posted no link on pull request #${pull.number}.`)
 }
 
 /** Wait for the tests GitHub runs on a commit. The rules on `main` refuse a merge without them. */
 export async function checked(sha: string): Promise<void> {
+  console.log('..  waiting for the tests on GitHub (usually under a minute)')
   for (let i = 0; i < 60; i++) {
     const { check_runs: runs } = github<{ check_runs: { name: string; status: string; conclusion: string; html_url: string }[] }>(`commits/${sha}/check-runs`)
     const run = runs.find((r) => r.name === 'check')
