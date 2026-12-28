@@ -81,3 +81,55 @@ export function gridCells([[w, s], [e, n]]: [LngLat, LngLat]): string[] {
   for (let x = column(w); x <= column(e); x++) for (let y = row(n); y <= row(s); y++) out.push(`${x}/${y}`)
   return out
 }
+
+/** Join lines that share an end, whichever way each was drawn, into the longest runs a simple walk finds. */
+export function joinLines(lines: LngLat[][]): LngLat[][] {
+  const key = (p: LngLat) => p.map((n) => n.toFixed(5)).join()
+  const at = new Map<string, number[]>()
+  lines.forEach((l, i) => { for (const end of [l[0]!, l.at(-1)!]) at.set(key(end), [...(at.get(key(end)) ?? []), i]) })
+  const used = new Set<number>()
+  const extend = (run: LngLat[]) => {
+    for (;;) {
+      const end = key(run.at(-1)!), next = at.get(end)!.find((i) => !used.has(i))
+      if (next === undefined) return run
+      used.add(next)
+      run.push(...(key(lines[next]![0]!) === end ? lines[next]! : [...lines[next]!].reverse()).slice(1))
+    }
+  }
+  return lines.flatMap((l, i) => {
+    if (used.has(i)) return []
+    used.add(i)
+    return [extend(extend([...l]).reverse())]
+  })
+}
+
+/**
+ * Where a label of this size (screen pixels) best fits inside an area, and the map zoom from which it does.
+ * Only the label's middle row and column are measured, so its corners may poke out a little.
+ */
+export function labelSpot(g: Geometry, width: number, height: number): { point: LngLat; zoom: number } | undefined {
+  const box = bounds(vertices(g))
+  if (!box) return undefined
+  const [[w, s], [e, n]] = box, steps = 24, squash = Math.cos(((s + n) / 2) * RAD)
+  const edges = ((g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? g.coordinates.flat() : []) as LngLat[][])
+    .flatMap((ring) => ring.slice(1).map((b, i) => [ring[i]!, b] as const))
+  /** Distance from p to the nearest edge straight along one axis (0: east-west, 1: north-south). */
+  const clear = (p: LngLat, axis: 0 | 1) => {
+    const across = axis === 0 ? 1 : 0
+    let best = Infinity
+    for (const [a, b] of edges) {
+      if (a[across] > p[across] === b[across] > p[across]) continue
+      best = Math.min(best, Math.abs(a[axis] + ((p[across] - a[across]) * (b[axis] - a[axis])) / (b[across] - a[across]) - p[axis]))
+    }
+    return best
+  }
+  let point: LngLat | undefined, room = 0
+  for (let i = 1; i < steps; i++) for (let j = 1; j < steps; j++) {
+    const p: LngLat = [w + ((e - w) * i) / steps, s + ((n - s) * j) / steps]
+    if (!inPolygon(p, g)) continue
+    const fits = Math.min((2 * clear(p, 0)) / width, (2 * clear(p, 1)) / squash / height)
+    if (fits > room) { room = fits; point = p }
+  }
+  // The whole world is 512 pixels wide at zoom 0.
+  return point && { point, zoom: Math.log2(360 / 512 / room) }
+}

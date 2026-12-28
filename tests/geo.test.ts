@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { toGeoJson } from '../server/lib/arcgis.ts'
-import { anchor, inPolygon, milesBetween } from '../shared/geo.ts'
+import { anchor, inPolygon, joinLines, labelSpot, milesBetween } from '../shared/geo.ts'
 import type { LngLat } from '../shared/types.ts'
 
 const outer: LngLat[] = [[0, 0], [0, 4], [4, 4], [4, 0], [0, 0]] // clockwise
@@ -18,4 +18,20 @@ it('anchors on the shape itself', () => {
 })
 it('measures miles', () => {
   expect(milesBetween([-121.3153, 44.0582], [-121.3153, 44.0727])).toBeCloseTo(1, 1)
+})
+
+it('joins blocks of a street end to end, whichever way each was drawn', () => {
+  expect(joinLines([[[0, 0], [1, 0]], [[2, 0], [1, 0]], [[2, 0], [3, 0]], [[9, 9], [8, 9]]])).toEqual([[[3, 0], [2, 0], [1, 0], [0, 0]], [[8, 9], [9, 9]]])
+})
+
+it('puts a label in the roomy part of an area, from the zoom where it fits', () => {
+  // A thin strip with a wide block at its east end.
+  const flag: LngLat[] = [[0, 0], [2, 0], [2, 1], [1, 1], [1, 0.1], [0, 0.1], [0, 0]]
+  const shape = { type: 'Polygon' as const, coordinates: [flag] }
+  const spot = labelSpot(shape, 80, 40)!
+  expect(spot.point[0]).toBeGreaterThan(1)
+  // One degree is 512 / 360 pixels at zoom 0, so 80 pixels need about 2^5.8 times that.
+  expect(spot.zoom).toBeGreaterThan(5.7)
+  expect(spot.zoom).toBeLessThan(6.1)
+  expect(labelSpot(shape, 160, 80)!.zoom).toBeCloseTo(spot.zoom + 1)
 })

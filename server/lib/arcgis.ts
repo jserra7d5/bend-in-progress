@@ -3,6 +3,9 @@ import type { LngLat } from '../../shared/types.ts'
 import { getJson, mapLimit } from './http.ts'
 
 export const CITY = 'https://services5.arcgis.com/JisFYcK2mIVg9ueP/arcgis/rest/services'
+export const COUNTY = 'https://services1.arcgis.com/znO8Hz1SuVVohYhZ/ArcGIS/rest/services'
+/** The public description page of one dataset, for people who want the original. */
+export const datasetPage = (item: string): string => `https://www.arcgis.com/home/item.html?id=${item}`
 
 type Attrs = Record<string, unknown>
 export interface Row<A> { a: A; point?: LngLat; shape?: Geometry }

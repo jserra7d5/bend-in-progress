@@ -9,6 +9,7 @@ export const Badge = ({ category, size = 32 }: { category: Category; size?: numb
 
 const PATHS = {
   filter: 'M4 6h16M7 12h10M10 18h4',
+  list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
   table: 'M4 5h16v14H4zM4 10h16M4 14.500h16M10 10v9',
   down: 'M12 4v11M7 11l5 5 5-5M5 20h14',
   layers: 'M12 3 3 8l9 5 9-5zM3.500 12.500 12 17l8.500-4.500M3.500 16.800 12 21.300l8.500-4.500',
@@ -17,6 +18,7 @@ const PATHS = {
   search: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500 20.500 20.500',
   close: 'M6 6l12 12M18 6 6 18',
   back: 'M14.500 5.500 8 12l6.500 6.500',
+  info: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 11v5M12 7.500v.01',
   out: 'M9 5H5v14h14v-4M13 4h7v7M20 4l-9 9',
   play: 'M8 5.500v13l10-6.500z',
   pause: 'M8.500 6v12M15.500 6v12',

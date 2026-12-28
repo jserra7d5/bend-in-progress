@@ -8,13 +8,18 @@ export interface Place { label: string; point: LngLat; taxlot?: string; parcel?:
 export type Bounds = [LngLat, LngLat]
 export type SheetSnap = 'peek' | 'half' | 'full'
 
+/** Phones, held either way. The same rule is in styles.css. */
+const small = matchMedia('(max-width: 800px), (max-height: 500px)')
+export const phone = signal(small.matches)
+small.addEventListener('change', () => { phone.value = small.matches })
+
 const core = signal<Project[]>([])
 const permits = signal<Project[]>([])
 export const loadState = signal<'loading' | 'ready' | 'error'>('loading')
 export const permitState = signal<'idle' | 'loading' | 'ready' | 'error'>('idle')
 export const generatedAt = signal('')
 
-const DEFAULT_ON: Category[] = ['development', 'transportation', 'parks', 'schools', 'closures']
+const DEFAULT_ON: Category[] = ['development', 'transportation', 'parks', 'schools', 'plans', 'closures']
 const linked = (() => { try { return fromParams(new URL(location.href).searchParams) } catch { return { filter: EMPTY, categories: undefined } } })()
 export const enabled = signal<ReadonlySet<Category>>(new Set(linked.categories ?? DEFAULT_ON))
 export const filter = signal<Filter>({ ...linked.filter, bbox: undefined, near: undefined })
@@ -30,18 +35,20 @@ export const radius = signal(0.5)
 export const viewBounds = signal<Bounds | null>(null)
 export const zoom = signal(11)
 const asked = new URL(location.href).searchParams
-const DEFAULT_LAYERS = 'streets'
+/** In the order of LAYERS, so an unchanged map keeps a short address. */
+const DEFAULT_LAYERS = 'streets,lots,districts,city-limits,ugb'
 export const imagery = signal<number | null>([2004, 2013, 2019, 2022, 2026].find((y) => String(y) === asked.get('photo')) ?? null)
 /** Reference layers switched on, apart from the projects themselves. */
 export const layers = signal<ReadonlySet<LayerId>>(new Set((asked.get('layers') ?? DEFAULT_LAYERS).split(',').filter((l): l is LayerId => (LAYERS as readonly string[]).includes(l))))
 const REMEMBER = 'layers-open'
 /** Open on a first visit to a laptop; after that, however this person left it. Storage can be blocked, so it is optional. */
 export const layersOpen = signal((() => {
-  if (matchMedia('(max-width: 800px)').matches) return false
+  if (phone.peek()) return false
   try { return localStorage.getItem(REMEMBER) !== 'no' } catch { return true }
 })())
 export function showLayers(open: boolean): void {
   layersOpen.value = open
+  if (phone.peek()) return
   try { localStorage.setItem(REMEMBER, open ? 'yes' : 'no') } catch { /* private window */ }
 }
 export function toggleLayer(id: LayerId): void {
@@ -50,6 +57,28 @@ export function toggleLayer(id: LayerId): void {
   layers.value = next
 }
 export const sheet = signal<SheetSnap>('half')
+/** On a phone the list and the basemap bar can be tucked off the left edge, like the layers. */
+export const listOut = signal(!matchMedia('(max-height: 500px)').matches)
+export const basemapOut = signal(true)
+export const sourcesOpen = signal(false)
+export const infoOpen = signal(true)
+/** Clear the way when someone moves the map. On a phone, the buttons on the left edge bring each bar back. */
+export function tuckBars(): void {
+  infoOpen.value = false
+  if (phone.peek()) batch(() => { listOut.value = false; basemapOut.value = false; layersOpen.value = false })
+}
+export const showList = () => { if (phone.value) layersOpen.value = false; listOut.value = true; if (sheet.value === 'peek') sheet.value = 'half' }
+/** How much of the map's height the list covers on a phone. */
+export const listCovers = (): boolean => phone.value && listOut.value && sheet.value !== 'peek'
+
+/** The growth area being read about, as "layer/id", and where it was clicked. */
+export const selectedArea = signal<{ key: string; point?: LngLat } | null>(asked.has('area') ? { key: asked.get('area')! } : null)
+export function selectArea(key: string | null, point?: LngLat): void {
+  batch(() => {
+    selectedArea.value = key ? { key, point } : null
+    if (key) { selectedId.value = null; place.value = null; showList() }
+  })
+}
 
 export const all = computed(() => [...core.value, ...permits.value])
 const byId = computed(() => new Map(all.value.map((p) => [p.id, p])))
@@ -57,6 +86,8 @@ const byId = computed(() => new Map(all.value.map((p) => [p.id, p])))
 export const candidates = computed(() => all.value.filter((p) => enabled.value.has(p.category)))
 export const visible = computed(() => candidates.value.filter(matcher(filter.value)))
 export const selected = computed(() => (selectedId.value ? byId.value.get(selectedId.value) : undefined))
+/** Something is open and the map is already framed around it, so photos shouldn't move the view. */
+export const framed = (): boolean => Boolean(selected.peek() ?? selectedArea.peek() ?? place.peek())
 export const counts = computed(() => {
   const n: Partial<Record<Category, number>> = {}
   for (const p of all.value) n[p.category] = (n[p.category] ?? 0) + 1
@@ -115,7 +146,8 @@ export function select(id: string | null): void {
     if (id) {
       const p = byId.value.get(id)
       if (p && !enabled.value.has(p.category)) toggle(p.category)
-      if (sheet.value === 'peek') sheet.value = 'half'
+      selectedArea.value = null
+      showList()
     }
   })
 }
@@ -125,6 +157,7 @@ effect(() => {
   const q = toParams(filter.value, enabled.value)
   if (q.get('show') === DEFAULT_ON.join(',')) q.delete('show')
   if (selectedId.value) q.set('project', selectedId.value)
+  if (selectedArea.value) q.set('area', selectedArea.value.key)
   if (tableOpen.value) q.set('table', '1')
   const on = LAYERS.filter((l) => layers.value.has(l)).join(',')
   if (on !== DEFAULT_LAYERS) q.set('layers', on)
@@ -139,7 +172,7 @@ export function closePlace(): void { place.value = null }
 /** Show an address, lot or clicked spot, then fill in the lot outline when it arrives. */
 export async function showPlace(at: { label?: string; point: LngLat; taxlot?: string }): Promise<void> {
   const next: Place = { label: at.label ?? 'This spot', point: at.point, taxlot: at.taxlot, parcelState: 'loading' }
-  batch(() => { select(null); place.value = next; if (sheet.value === 'peek') sheet.value = 'half' })
+  batch(() => { select(null); selectedArea.value = null; place.value = next; showList() })
   const query = at.taxlot ? `taxlot=${encodeURIComponent(at.taxlot)}` : `lng=${at.point[0]}&lat=${at.point[1]}`
   const parcel = await fetchJson<Parcel>(`/api/parcel?${query}`).catch(() => undefined)
   if (place.value !== next) return

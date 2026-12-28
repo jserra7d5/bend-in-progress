@@ -8,7 +8,7 @@ import { lotSize } from '../../shared/layers.ts'
 import { CATEGORIES, type LngLat, type Project } from '../../shared/types.ts'
 import { CATEGORY } from './categories.ts'
 import { radiusLabel } from './format.ts'
-import { lotsTooFar } from './layers.ts'
+import { areaAt, lotsShown, openArea } from './layers.ts'
 import { addReferenceLayers } from './map-layers.ts'
 import * as S from './state.ts'
 
@@ -26,7 +26,7 @@ export const IMAGERY: { year: number; service: string; minzoom: number; maxzoom:
 
 export const CITY_VIEW: [LngLat, LngLat] = [[-121.385, 44.0], [-121.235, 44.125]]
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
-export const isMobile = () => matchMedia('(max-width: 800px)').matches
+export const isMobile = () => S.phone.peek()
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 const collection = (features: Feature[]): FeatureCollection => ({ type: 'FeatureCollection', features })
@@ -68,8 +68,8 @@ export function circleAround([lng, lat]: LngLat, miles: number): Feature {
 
 /** Keep the target clear of the panel (desktop) or the bottom sheet (phone). */
 export const padding = () => isMobile()
-  ? { top: 90, bottom: Math.round(innerHeight * 0.52), left: 30, right: 30 }
-  : { top: 60, bottom: 110 + tableCover(), left: 60, right: 60 }
+  ? { top: 90, bottom: S.listOut.peek() ? Math.round(innerHeight * 0.52) : 60, left: 80, right: 30 }
+  : { top: 60, bottom: 110 + tableCover(), left: S.layersOpen.peek() ? 340 : 60, right: 60 }
 
 /** The table slides over the map, so the map never has to resize; the camera just allows for it. */
 export const tableCover = () => (S.tableOpen.peek() && !isMobile() ? Math.round(innerHeight * 0.44) : 0)
@@ -90,12 +90,19 @@ export function startMap(container: HTMLElement): () => void {
 function createMap(container: HTMLElement): () => void {
   const map = new maplibregl.Map({
     container, style: 'https://tiles.openfreemap.org/styles/positron', bounds: CITY_VIEW,
+    dragRotate: false, touchPitch: false,
     fitBoundsOptions: { padding: isMobile() ? { top: 80, bottom: Math.round(innerHeight * 0.45), left: 0, right: 0 } : 20 },
-    maxBounds: [[-121.9, 43.6], [-120.8, 44.5]], minZoom: 9, maxZoom: 20, attributionControl: { compact: true },
+    maxBounds: [[-121.9, 43.6], [-120.8, 44.5]], minZoom: 9, maxZoom: 20, attributionControl: false,
   })
-  if (isMobile()) map.once('idle', () => container.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'))
-  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
+  // Credits are in the MapInfo panel, for both kinds of map.
+  // North is always up: turning or tilting by accident is easy on a phone, and there is no button to undo it.
+  map.touchZoomRotate.disableRotation()
+  map.keyboard.disableRotation()
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), 'top-right')
+  map.addControl(new maplibregl.ScaleControl({ maxWidth: 130, unit: 'imperial' }), 'bottom-left')
+  // Only a finger or mouse sends this; the app's own camera moves don't.
+  map.on('dragstart', S.tuckBars)
   const disposers: (() => void)[] = []
   const src = (id: string) => map.getSource(id) as maplibregl.GeoJSONSource
 
@@ -103,7 +110,7 @@ function createMap(container: HTMLElement): () => void {
     const b = map.getBounds()
     let south = b.getSouth()
     // On a phone the sheet covers the lower half; only count what can be seen.
-    if (isMobile() && S.sheet.peek() !== 'peek') south = map.unproject([0, innerHeight * 0.5]).lat
+    if (S.listCovers()) south = map.unproject([0, innerHeight * 0.5]).lat
     else if (tableCover()) south = map.unproject([0, innerHeight - tableCover()]).lat
     batch(() => { S.zoom.value = map.getZoom(); S.viewBounds.value = [[b.getWest(), south], [b.getEast(), b.getNorth()]] })
   }
@@ -115,8 +122,10 @@ function createMap(container: HTMLElement): () => void {
     for (const id of ['shapes', 'dots', 'points', 'chosen']) map.addSource(id, { type: 'geojson', data: EMPTY })
 
     disposers.push(addReferenceLayers(map, firstLabel))
-    map.addLayer({ id: 'shape-fill', type: 'fill', source: 'shapes', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': colorByCategory, 'fill-opacity': emphasis('', 0.35, 0.14) } }, firstLabel)
-    map.addLayer({ id: 'shape-edge', type: 'line', source: 'shapes', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'line-color': colorByCategory, 'line-width': 1.2, 'line-opacity': 0.6 } }, firstLabel)
+    // Areas go under the UGB and city limits, whose lines they often share.
+    const area = ['match', ['geometry-type'], ['Polygon', 'MultiPolygon'], true, false] as unknown as maplibregl.ExpressionSpecification
+    map.addLayer({ id: 'shape-fill', type: 'fill', source: 'shapes', filter: area, paint: { 'fill-color': colorByCategory, 'fill-opacity': emphasis('', 0.35, 0.14) } }, 'ugb-edge')
+    map.addLayer({ id: 'shape-edge', type: 'line', source: 'shapes', filter: area, layout: { 'line-join': 'round' }, paint: { 'line-color': colorByCategory, 'line-width': 1.2, 'line-opacity': 0.6 } }, 'ugb-edge')
     map.addLayer({
       id: 'shape-line', type: 'line', source: 'shapes', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': colorByCategory, 'line-opacity': emphasis('', 1, 0.75), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 16, 8] },
@@ -141,6 +150,8 @@ function createMap(container: HTMLElement): () => void {
     map.addLayer({ id: 'chosen-pin', type: 'symbol', source: 'chosen', layout: { 'icon-image': ['concat', 'pin-', ['get', 'category']], 'icon-allow-overlap': true, 'icon-size': 1.15 } })
 
     map.moveLayer('districts-names')
+    map.moveLayer('plan-names')
+    map.moveLayer('area-names')
 
     disposers.push(
       effect(() => {
@@ -170,12 +181,16 @@ function createMap(container: HTMLElement): () => void {
       growRadius((f) => src('radius').setData(f ? collection([f]) : EMPTY)),
       watchPlaceCamera(map),
       effect(() => {
+        const box = openArea.value && bounds(vertices(openArea.value.feature.geometry))
+        if (box) glide(map, box, 16)
+      }),
+      effect(() => {
         if (!S.frameResults.value) return
         const b = bounds(S.visible.peek().map((p) => p.point))
         if (b) glide(map, b, 16)
       }),
       effect(() => { showImagery(map, S.imagery.value, firstLabel) }),
-      effect(() => { S.sheet.value; S.tableOpen.value; reportBounds() }),
+      effect(() => { S.listCovers(); S.tableOpen.value; reportBounds() }),
     )
     map.on('moveend', reportBounds)
     wireClicks(map)
@@ -268,20 +283,22 @@ function wireClicks(map: maplibregl.Map): void {
       const away = map.project(f.geometry.coordinates as LngLat).dist(point)
       if (away <= drawnRadius(f.layer.id, map.getZoom(), Number(f.properties.size)) + reach && away < nearest) { best = f; nearest = away }
     }
-    return best ?? found.find((f) => f.layer.id === 'shape-line') ?? found.find((f) => f.layer.id === 'shape-fill')
+    return best ?? found.find((f) => f.layer.id === 'shape-line') ?? found.find((f) => f.layer.id === 'shape-fill' && !(f.properties.category === 'plans' && lotsShown()))
   }
   map.on('click', (e) => {
     const f = hit(e.point)
     if (f) { S.select(String(f.properties.id)); return }
-    if (map.getZoom() >= 14) void S.showPlace({ point: [e.lngLat.lng, e.lngLat.lat] })
+    const at: LngLat = [e.lngLat.lng, e.lngLat.lat], area = areaAt(at)
+    if (area) { S.selectArea(area, at); return }
+    if (map.getZoom() >= 14) void S.showPlace({ point: at })
   })
   if (!matchMedia('(hover: hover)').matches) return
   const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 18, className: 'tip' })
   map.on('mousemove', (e) => {
     const f = hit(e.point)
-    map.getCanvas().style.cursor = f ? 'pointer' : ''
+    map.getCanvas().style.cursor = f || areaAt([e.lngLat.lng, e.lngLat.lat]) ? 'pointer' : ''
     if (f && f.layer.id !== 'shape-fill') { tip.setLngLat(e.lngLat).setText(String(f.properties.title)).addTo(map); return }
-    const lot = S.layers.peek().has('lots') && !lotsTooFar.peek() ? map.queryRenderedFeatures(e.point, { layers: ['lots-hit'] })[0]?.properties : undefined
+    const lot = lotsShown() ? map.queryRenderedFeatures(e.point, { layers: ['lots-hit'] })[0]?.properties : undefined
     if (lot) tip.setLngLat(e.lngLat).setText(`Tax lot ${lot.lot}${lot.acres ? `, ${lotSize(lot.acres)}` : ''}`).addTo(map)
     else tip.remove()
   })
@@ -293,13 +310,13 @@ function showImagery(map: maplibregl.Map, year: number | null, before: string | 
   if (chosen && !map.getLayer(`air-${chosen.year}`)) {
     map.addSource(`air-${chosen.year}`, {
       type: 'raster', tiles: [`${TILES}/${chosen.service}/MapServer/tile/{z}/{y}/{x}`], tileSize: 256,
-      minzoom: chosen.minzoom, maxzoom: chosen.maxzoom, bounds: [-121.45, 43.95, -121.15, 44.2], attribution: 'Aerial photos: City of Bend',
+      minzoom: chosen.minzoom, maxzoom: chosen.maxzoom, bounds: [-121.45, 43.95, -121.15, 44.2],
     })
     // Photos go under our own overlays, which start at the radius layer.
     map.addLayer({ id: `air-${chosen.year}`, type: 'raster', source: `air-${chosen.year}`, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 700 } } }, map.getLayer('zoning-fill') ? 'zoning-fill' : before)
   }
   for (const { year: y } of IMAGERY) if (map.getLayer(`air-${y}`)) map.setPaintProperty(`air-${y}`, 'raster-opacity', y === year || (year !== null && y < year) ? 1 : 0)
-  if (chosen && map.getZoom() < 14.5) map.easeTo({ zoom: 15, duration: calm.matches ? 0 : 900, easing: easeOut, essential: true })
+  if (chosen && map.getZoom() < 14.5 && !S.framed()) map.easeTo({ zoom: 15, duration: calm.matches ? 0 : 900, easing: easeOut, essential: true })
 }
 
 /** A little colour in the water and parks, so people can orient by the river. */

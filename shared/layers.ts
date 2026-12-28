@@ -1,6 +1,9 @@
 /** Reference layers people can switch on over the map. */
-export const LAYERS = ['streets', 'lots', 'districts', 'zoning'] as const
+export const LAYERS = ['streets', 'lots', 'districts', 'zoning', 'city-limits', 'ugb', 'expansion', 'considered'] as const
 export type LayerId = (typeof LAYERS)[number]
+/** Outlines of growth areas, bottom to top. The city limits' thin dashes run on top of the wider UGB line, so both show where they meet. All are drawn and served the same way. */
+export const AREA_LAYERS = ['expansion', 'considered', 'ugb', 'city-limits'] as const satisfies readonly LayerId[]
+export type AreaLayerId = (typeof AREA_LAYERS)[number]
 
 export const ZONE_GROUPS = {
   homes: { label: 'Homes', color: '#f5c518' },

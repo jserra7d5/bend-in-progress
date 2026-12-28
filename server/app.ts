@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { Hono } from 'hono'
-import type { Feature, Geometry } from 'geojson'
+import type { Geometry } from 'geojson'
 import { fromParams, matcher } from '../shared/filter.ts'
-import { ZONE_GROUPS, zoneGroup } from '../shared/layers.ts'
+import { type AreaLayerId, ZONE_GROUPS, zoneGroup } from '../shared/layers.ts'
 import type { Parcel, Project, SourceStatus } from '../shared/types.ts'
 import { toCsv, toFeatures } from './export.ts'
+import type { Area } from './growth.ts'
 import { isTaxlot } from './lib/text.ts'
 import { LotIndex, lotsToCsv } from './lots.ts'
 import { parcelAt, parcelByTaxlot } from './parcel.ts'
@@ -34,7 +35,7 @@ class Packed {
   }
 }
 
-const features = <T>(rows: T[], shape: (r: T) => Geometry, properties: (r: T) => Feature['properties']) =>
+const features = <T>(rows: T[], shape: (r: T) => Geometry, properties: (r: T) => object) =>
   new Packed({ type: 'FeatureCollection', features: rows.map((r) => ({ type: 'Feature', geometry: shape(r), properties: properties(r) })) })
 
 /** Everything a request can read. Replaced whole on refresh, so requests never see half an update. */
@@ -57,6 +58,7 @@ export class State {
   setDistricts(rows: District[]): void { this.layers.set('districts', features(rows, (r) => r.shape, (r) => ({ name: r.name }))) }
   setZoning(rows: ZoneRow[]): void { this.layers.set('zoning', features(rows, (r) => r.shape, (r) => ({ zone: r.zone, color: ZONE_GROUPS[zoneGroup(r.zone)].color }))) }
   setStreets(rows: StreetRow[]): void { this.layers.set('streets', features(rows, (r) => r.shape, (r) => ({ name: r.name, main: r.main }))) }
+  setAreas(id: AreaLayerId, areas: Area[]): void { this.layers.set(id, features(areas, (a) => a.shape, (a) => a.info)) }
 }
 
 export interface ParcelLookup {

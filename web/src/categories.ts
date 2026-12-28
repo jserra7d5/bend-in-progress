@@ -25,6 +25,10 @@ export const CATEGORY: Record<Category, CategoryInfo> = {
     label: 'Schools', hint: 'Construction on school and college land', color: '#7b3aa4',
     glyph: 'M12 4 1.500 9 12 14l8-3.800V16h2V9zM5.500 13v4c1.600 1.900 4 3 6.500 3s4.900-1.100 6.500-3v-4L12 16z',
   },
+  plans: {
+    label: 'Master plans', hint: 'Whole neighborhoods: homes, acres, parks and more', color: '#5a31f4',
+    glyph: 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z',
+  },
   closures: {
     label: 'Road closures', hint: 'In effect or coming up', color: '#b3142b',
     glyph: 'M3 6h18v8h-2.500v6h-2.500v-6H8v6H5.500v-6H3zm3.200 2L4.800 12h2.900l1.400-4zm5.800 0-1.400 4h2.900l1.400-4zm5.800 0-1.400 4h2.900l1-3V8z',
@@ -43,5 +47,5 @@ export const CATEGORY: Record<Category, CategoryInfo> = {
   },
 }
 
-export const PRIMARY: Category[] = ['development', 'transportation', 'parks', 'schools']
+export const PRIMARY: Category[] = ['development', 'transportation', 'parks', 'schools', 'plans']
 export const EXTRA: Category[] = ['closures', 'utilities', 'permits', 'cameras']

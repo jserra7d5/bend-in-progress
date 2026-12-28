@@ -22,7 +22,7 @@ Phone on the same network or tailnet: `HOST=0.0.0.0 npm run demo`, then open `ht
 ## How it fits together
 
 ```
-16 public sources ──> server/sources/*   fetch, keep only needed fields
+22 public sources ──> server/sources/*   fetch, keep only needed fields
                       server/store.ts    last good copy per source (memory > data/cache > data/seed)
                       server/compose.ts  pure: raw rows -> Project[]  (joins, de-dupes, plain language)
                       server/app.ts      /api/*, compressed once per refresh
@@ -42,7 +42,7 @@ Starts instantly from the committed copy, then refreshes in the background. If a
 | `GET /api/search?q=` | `SearchHit[]`: addresses, tax lots, projects |
 | `GET /api/parcel?taxlot=` or `?lng=&lat=` | `Parcel`: outline, acres, zoning, DIAL link. 400 / 404 / 502 with `{ error }` |
 | `GET /api/export?format=geojson\|csv` | filtered projects; 400 with `{ error }` on a bad query |
-| `GET /api/layers/districts\|zoning\|streets` | a whole reference layer as GeoJSON |
+| `GET /api/layers/districts\|zoning\|streets\|city-limits\|ugb\|expansion\|considered` | a whole reference layer as GeoJSON |
 | `GET /api/lots/:x/:y` | tax lots in one zoom-14 map tile, as GeoJSON |
 | `GET /api/lots/near?lng&lat&miles&format=csv` | tax lots inside or touching a circle, up to 2 miles; JSON without `format` |
 | `GET /api/sources` | `SourceStatus[]`: row counts, age, last error |
