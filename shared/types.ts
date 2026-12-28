@@ -76,6 +76,18 @@ export interface Parcel {
   dialUrl: string
 }
 
+/** What people read about a growth area or master plan. Travels as the properties of its outline. */
+export interface AreaInfo {
+  id: string
+  name: string
+  /** Second line of the map label. */
+  label?: string
+  status: string
+  text: string
+  facts: [label: string, value: string][]
+  links: Link[]
+}
+
 export interface SourceStatus {
   id: string
   label: string

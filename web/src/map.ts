@@ -8,7 +8,7 @@ import { lotSize } from '../../shared/layers.ts'
 import { CATEGORIES, type LngLat, type Project } from '../../shared/types.ts'
 import { CATEGORY } from './categories.ts'
 import { radiusLabel } from './format.ts'
-import { lotsTooFar } from './layers.ts'
+import { areaAt, lotsTooFar, openArea } from './layers.ts'
 import { addReferenceLayers } from './map-layers.ts'
 import * as S from './state.ts'
 
@@ -26,7 +26,7 @@ export const IMAGERY: { year: number; service: string; minzoom: number; maxzoom:
 
 export const CITY_VIEW: [LngLat, LngLat] = [[-121.385, 44.0], [-121.235, 44.125]]
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
-export const isMobile = () => matchMedia('(max-width: 800px)').matches
+export const isMobile = () => S.phone.peek()
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 const collection = (features: Feature[]): FeatureCollection => ({ type: 'FeatureCollection', features })
@@ -68,8 +68,8 @@ export function circleAround([lng, lat]: LngLat, miles: number): Feature {
 
 /** Keep the target clear of the panel (desktop) or the bottom sheet (phone). */
 export const padding = () => isMobile()
-  ? { top: 90, bottom: Math.round(innerHeight * 0.52), left: 30, right: 30 }
-  : { top: 60, bottom: 110 + tableCover(), left: 60, right: 60 }
+  ? { top: 90, bottom: S.listOut.peek() ? Math.round(innerHeight * 0.52) : 60, left: 70, right: 30 }
+  : { top: 60, bottom: 110 + tableCover(), left: S.layersOpen.peek() ? 340 : 60, right: 60 }
 
 /** The table slides over the map, so the map never has to resize; the camera just allows for it. */
 export const tableCover = () => (S.tableOpen.peek() && !isMobile() ? Math.round(innerHeight * 0.44) : 0)
@@ -96,6 +96,9 @@ function createMap(container: HTMLElement): () => void {
   if (isMobile()) map.once('idle', () => container.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'))
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), 'top-right')
+  map.addControl(new maplibregl.ScaleControl({ maxWidth: 130, unit: 'imperial' }), 'bottom-left')
+  // Only a finger or mouse sends this; the app's own camera moves don't.
+  map.on('dragstart', S.tuckBars)
   const disposers: (() => void)[] = []
   const src = (id: string) => map.getSource(id) as maplibregl.GeoJSONSource
 
@@ -103,7 +106,7 @@ function createMap(container: HTMLElement): () => void {
     const b = map.getBounds()
     let south = b.getSouth()
     // On a phone the sheet covers the lower half; only count what can be seen.
-    if (isMobile() && S.sheet.peek() !== 'peek') south = map.unproject([0, innerHeight * 0.5]).lat
+    if (S.listCovers()) south = map.unproject([0, innerHeight * 0.5]).lat
     else if (tableCover()) south = map.unproject([0, innerHeight - tableCover()]).lat
     batch(() => { S.zoom.value = map.getZoom(); S.viewBounds.value = [[b.getWest(), south], [b.getEast(), b.getNorth()]] })
   }
@@ -141,6 +144,7 @@ function createMap(container: HTMLElement): () => void {
     map.addLayer({ id: 'chosen-pin', type: 'symbol', source: 'chosen', layout: { 'icon-image': ['concat', 'pin-', ['get', 'category']], 'icon-allow-overlap': true, 'icon-size': 1.15 } })
 
     map.moveLayer('districts-names')
+    map.moveLayer('area-names')
 
     disposers.push(
       effect(() => {
@@ -170,12 +174,16 @@ function createMap(container: HTMLElement): () => void {
       growRadius((f) => src('radius').setData(f ? collection([f]) : EMPTY)),
       watchPlaceCamera(map),
       effect(() => {
+        const box = openArea.value && bounds(vertices(openArea.value.feature.geometry))
+        if (box) glide(map, box, 16)
+      }),
+      effect(() => {
         if (!S.frameResults.value) return
         const b = bounds(S.visible.peek().map((p) => p.point))
         if (b) glide(map, b, 16)
       }),
       effect(() => { showImagery(map, S.imagery.value, firstLabel) }),
-      effect(() => { S.sheet.value; S.tableOpen.value; reportBounds() }),
+      effect(() => { S.listCovers(); S.tableOpen.value; reportBounds() }),
     )
     map.on('moveend', reportBounds)
     wireClicks(map)
@@ -273,13 +281,15 @@ function wireClicks(map: maplibregl.Map): void {
   map.on('click', (e) => {
     const f = hit(e.point)
     if (f) { S.select(String(f.properties.id)); return }
-    if (map.getZoom() >= 14) void S.showPlace({ point: [e.lngLat.lng, e.lngLat.lat] })
+    const at: LngLat = [e.lngLat.lng, e.lngLat.lat], area = areaAt(at)
+    if (area) { S.selectArea(area, at); return }
+    if (map.getZoom() >= 14) void S.showPlace({ point: at })
   })
   if (!matchMedia('(hover: hover)').matches) return
   const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 18, className: 'tip' })
   map.on('mousemove', (e) => {
     const f = hit(e.point)
-    map.getCanvas().style.cursor = f ? 'pointer' : ''
+    map.getCanvas().style.cursor = f || areaAt([e.lngLat.lng, e.lngLat.lat]) ? 'pointer' : ''
     if (f && f.layer.id !== 'shape-fill') { tip.setLngLat(e.lngLat).setText(String(f.properties.title)).addTo(map); return }
     const lot = S.layers.peek().has('lots') && !lotsTooFar.peek() ? map.queryRenderedFeatures(e.point, { layers: ['lots-hit'] })[0]?.properties : undefined
     if (lot) tip.setLngLat(e.lngLat).setText(`Tax lot ${lot.lot}${lot.acres ? `, ${lotSize(lot.acres)}` : ''}`).addTo(map)

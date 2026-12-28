@@ -1,12 +1,11 @@
 import type { Geometry } from 'geojson'
 import type { LngLat } from '../../shared/types.ts'
-import { CITY, monthsAgo, queryAll } from '../lib/arcgis.ts'
+import { CITY, datasetPage, monthsAgo, queryAll } from '../lib/arcgis.ts'
 import { getJson } from '../lib/http.ts'
 import { decodeEntities, isoDay, isTaxlot, titleCase } from '../lib/text.ts'
 import { isHome, scrubBusinessText, scrubHomeText, scrubTitle } from '../privacy.ts'
 import { defineSource } from './source.ts'
 
-const DATA_PORTAL = 'https://data.bendoregon.gov/'
 
 export interface PlanningRow {
   group: number; number: string; title: string | null; type: string; status: string
@@ -15,7 +14,7 @@ export interface PlanningRow {
 }
 
 export const planning = defineSource<PlanningRow>({
-  id: 'planning', label: 'City of Bend planning applications', url: DATA_PORTAL, ttlMinutes: 30,
+  id: 'planning', label: 'City of Bend planning applications', url: datasetPage('9b488ecb42fe4d869dce12482ca864cd'), ttlMinutes: 30,
   async fetch() {
     const rows = await queryAll<{
       GNMasterProjectID: number; ApplicationNumber: string; ApplicationDescription: string | null
@@ -52,7 +51,7 @@ export interface PermitRow {
 }
 
 export const permits = defineSource<PermitRow>({
-  id: 'permits', label: 'City of Bend building permits', url: DATA_PORTAL, ttlMinutes: 30,
+  id: 'permits', label: 'City of Bend building permits', url: datasetPage('e51d9803e6f14344b616009fc14c2179'), ttlMinutes: 30,
   async fetch() {
     const rows = await queryAll<{
       GNMasterProjectID: number; ApplicationNumber: string; ApplicationDescription: string | null
@@ -76,7 +75,7 @@ export const permits = defineSource<PermitRow>({
 export interface PublicLot { taxlot: string; owner: PublicOwner }
 
 export const publicLots = defineSource<PublicLot>({
-  id: 'public-lots', label: 'Land owned by schools and parks', url: DATA_PORTAL, ttlMinutes: 24 * 60 * 7,
+  id: 'public-lots', label: 'Land owned by schools and parks', url: datasetPage('7dc2daa8bad04845bd76e07db368ad54'), ttlMinutes: 24 * 60 * 7,
   async fetch() {
     const rows = await queryAll<{ TAXLOT: string; OWNER: string }>(`${CITY}/Bend_Land_Information_System/FeatureServer/0`, {
       where: `OWNER LIKE '%SCHOOL%' OR OWNER LIKE '%COMMUNITY COLLEGE%' OR OWNER LIKE '%OREGON STATE UNIV%' OR OWNER LIKE '%PARK%REC%'`,
@@ -92,7 +91,7 @@ export const publicLots = defineSource<PublicLot>({
 export interface SchoolSite { name: string; shape: Geometry }
 
 export const schoolSites = defineSource<SchoolSite>({
-  id: 'school-sites', label: 'School sites', url: DATA_PORTAL, ttlMinutes: 24 * 60 * 7,
+  id: 'school-sites', label: 'School sites', url: datasetPage('f002a53d0a42434091a5bfc472d715da'), ttlMinutes: 24 * 60 * 7,
   async fetch() {
     const rows = await queryAll<{ NAME: string | null }>(`${CITY}/SchoolLots/FeatureServer/0`, { where: '1=1', fields: ['NAME'], geometry: 'shape' })
     return rows.flatMap(({ a, shape }) => (a.NAME && shape ? [{ name: a.NAME, shape }] : []))
@@ -102,7 +101,7 @@ export const schoolSites = defineSource<SchoolSite>({
 export interface District { name: string; shape: Geometry }
 
 export const districts = defineSource<District>({
-  id: 'districts', label: 'City of Bend neighborhood districts', url: DATA_PORTAL, ttlMinutes: 24 * 60 * 7,
+  id: 'districts', label: 'City of Bend neighborhood districts', url: datasetPage('982ad27eaece40a797eb0971374fbc4e'), ttlMinutes: 24 * 60 * 7,
   async fetch() {
     const rows = await queryAll<{ NAME: string | null }>(`${CITY}/Neighborhood_Districts/FeatureServer/0`, { where: '1=1', fields: ['NAME'], geometry: 'shape' })
     return rows.flatMap(({ a, shape }) => (a.NAME && shape ? [{ name: a.NAME, shape }] : []))
@@ -198,7 +197,7 @@ export const closures = defineSource<ClosureRow>({
 export type AddressRow = [address: string, taxlot: string, lng: number, lat: number]
 
 export const addresses = defineSource<AddressRow>({
-  id: 'addresses', label: 'City of Bend address points', url: DATA_PORTAL, ttlMinutes: 24 * 60 * 7,
+  id: 'addresses', label: 'City of Bend address points', url: datasetPage('bb7edfaa9c25400aad9ad072829ce9d9'), ttlMinutes: 24 * 60 * 7,
   async fetch() {
     const rows = await queryAll<{ fulladdr: string | null; taxlot: string | null }>(`${CITY}/Site_Address_Points/FeatureServer/0`, {
       where: `status='Current'`, fields: ['fulladdr', 'taxlot'], geometry: 'point',
@@ -215,7 +214,7 @@ export const addresses = defineSource<AddressRow>({
 export interface LotRow { lot: string; acres?: number; shape: Geometry }
 
 export const lots = defineSource<LotRow>({
-  id: 'lots', label: 'City of Bend tax lots', url: DATA_PORTAL, ttlMinutes: 24 * 60 * 7,
+  id: 'lots', label: 'City of Bend tax lots', url: datasetPage('75c3204854ea47b0addc897655185191'), ttlMinutes: 24 * 60 * 7,
   async fetch() {
     const rows = await queryAll<{ ParcelNo: string | null; AreaSQFT: number | null }>(`${CITY}/CVW/FeatureServer/3`, {
       // Lots are small, so keep corners to within about 8 inches.
@@ -229,7 +228,7 @@ export const lots = defineSource<LotRow>({
 export interface ZoneRow { zone: string; shape: Geometry }
 
 export const zoning = defineSource<ZoneRow>({
-  id: 'zoning', label: 'City of Bend zoning', url: DATA_PORTAL, ttlMinutes: 24 * 60 * 7,
+  id: 'zoning', label: 'City of Bend zoning', url: datasetPage('90f0e9717185404581b2c1c865c13f03'), ttlMinutes: 24 * 60 * 7,
   async fetch() {
     const rows = await queryAll<{ ZONE: string | null }>(`${CITY}/Zoning/FeatureServer/0`, { where: '1=1', fields: ['ZONE'], geometry: 'shape' })
     return rows.flatMap(({ a, shape }) => (a.ZONE && shape ? [{ zone: a.ZONE, shape }] : []))
@@ -239,7 +238,7 @@ export const zoning = defineSource<ZoneRow>({
 export interface StreetRow { name: string; main: boolean; shape: Geometry }
 
 export const streets = defineSource<StreetRow>({
-  id: 'streets', label: 'City of Bend street names', url: DATA_PORTAL, ttlMinutes: 24 * 60 * 7,
+  id: 'streets', label: 'City of Bend street names', url: datasetPage('c303eb99c9a242149b95d5055589e251'), ttlMinutes: 24 * 60 * 7,
   async fetch() {
     const rows = await queryAll<{ fullname: string | null; roadclass: string | null }>(`${CITY}/Road_Centerlines/FeatureServer/0`, {
       where: `status='Current'`, fields: ['fullname', 'roadclass'], geometry: 'shape',

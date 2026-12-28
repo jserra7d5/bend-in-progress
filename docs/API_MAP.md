@@ -16,6 +16,8 @@ Mapped 2026-12-28 by reading public service directories and the city's published
 | Tax lots | `CVW/FeatureServer/3` | All 57.5k lots, imported weekly and held in memory for the map layer and buffer lists. |
 | One lot's details | `Bend_Land_Information_System/FeatureServer/0` | Zoning and subdivision, fetched one lot at a time. |
 | Zoning, districts, streets | `Zoning/0`, `Neighborhood_Districts/0`, `Road_Centerlines/0` | Map layers, imported weekly. |
+| Growth and master plans | `UGB_Expansion_Areas1`, `Special_Planned_Districts`, and `Planning` for applications not yet decided | Outlines and names only; homes and acres are in `server/plan-figures.ts`. Some plans are drawn twice or in pieces. |
+| City limits and UGB | Deschutes County's ArcGIS Online, `services1.arcgis.com/znO8Hz1SuVVohYhZ` | Filter on `CITY='BEND'`. |
 | School sites | `SchoolLots/FeatureServer/0` | Names the campus a permit sits on. |
 | Aerial photos | `tiles.arcgis.com/tiles/JisFYcK2mIVg9ueP/.../{Imagery_2004, COB2013TilePkg, City_of_Bend_2019_Imagery, BendFirst (2022), Imagery_2026_Final}` | Standard web map tiles. |
 | City project pages | `bendoregon.gov/wp-json/wp/v2/project` | WordPress REST. Current link, last edit, photo. |
@@ -46,6 +48,8 @@ https://cityview.ci.bend.or.us/Portal/Permit/StatusReference?referenceNumber=PRA
 - Permit text carries staff notes ("No Conditions/No Expired SN"). Stripped.
 - Some target finish dates are years past. Hidden instead of shown as fact.
 - "Value on permit" adds up the distinct building valuations in a project. It is not a construction budget.
+
+- Files under `bendoregon.gov/wp-content/uploads` refuse automated downloads. Linked only.
 
 ## Privacy
 

@@ -9,6 +9,7 @@ export const Badge = ({ category, size = 32 }: { category: Category; size?: numb
 
 const PATHS = {
   filter: 'M4 6h16M7 12h10M10 18h4',
+  list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
   table: 'M4 5h16v14H4zM4 10h16M4 14.500h16M10 10v9',
   down: 'M12 4v11M7 11l5 5 5-5M5 20h14',
   layers: 'M12 3 3 8l9 5 9-5zM3.500 12.500 12 17l8.500-4.500M3.500 16.800 12 21.300l8.500-4.500',

@@ -1,6 +1,7 @@
 import type { Project } from '../shared/types.ts'
 import { compose } from './compose.ts'
 import * as city from './sources/city.ts'
+import * as growth from './sources/growth.ts'
 import { parks } from './sources/parks.ts'
 import * as state from './sources/state.ts'
 import { Cell } from './store.ts'
@@ -11,6 +12,8 @@ export const cells = {
   cityPages: new Cell(city.cityPages), closures: new Cell(city.closures), parks: new Cell(parks),
   cameras: new Cell(state.cameras), highway: new Cell(state.highwayWork), addresses: new Cell(city.addresses),
   lots: new Cell(city.lots), zoning: new Cell(city.zoning), streets: new Cell(city.streets),
+  cityLimits: new Cell(growth.cityLimits), ugb: new Cell(growth.ugb), expansion: new Cell(growth.expansionAreas), considered: new Cell(growth.consideredSites),
+  planAreas: new Cell(growth.planAreas), planApplications: new Cell(growth.planApplications),
 }
 
 export const allCells = Object.values(cells) as Cell<unknown>[]

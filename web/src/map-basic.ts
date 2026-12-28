@@ -3,11 +3,12 @@ import type { FeatureCollection } from 'geojson'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { anchor, bounds, vertices } from '../../shared/geo.ts'
+import { AREA_LAYERS } from '../../shared/layers.ts'
 import type { LngLat, Project } from '../../shared/types.ts'
 import { CATEGORY } from './categories.ts'
 import { radiusLabel } from './format.ts'
-import { BUFFER_COLOR, labelPoints, layerData, LAYER_STYLE, LOT_ZOOM, plainMap, zoomToLots } from './layers.ts'
-import { circleAround, CITY_VIEW, IMAGERY, isMobile, padding, tableCover, TILES } from './map.ts'
+import { AREA_DRAW, areaAt, areaNames, BUFFER_COLOR, labelPoints, layerData, LAYER_STYLE, LOT_ZOOM, openArea, plainMap, zoomToLots } from './layers.ts'
+import { circleAround, CITY_VIEW, IMAGERY, padding, tableCover, TILES } from './map.ts'
 import * as S from './state.ts'
 
 const flip = ([lng, lat]: LngLat): L.LatLngTuple => [lat, lng]
@@ -17,6 +18,8 @@ const box = (b: [LngLat, LngLat]): L.LatLngBoundsExpression => [flip(b[0]), flip
 export function createBasicMap(container: HTMLElement): () => void {
   const map = L.map(container, { preferCanvas: true, minZoom: 9, maxZoom: 20, zoomControl: false })
   L.control.zoom({ position: 'topright' }).addTo(map)
+  L.control.scale({ position: 'bottomleft', metric: false, maxWidth: 130 }).addTo(map)
+  map.on('dragstart', S.tuckBars)
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 20, className: 'soft-tiles', attribution: '© OpenStreetMap contributors' }).addTo(map)
   // Reference layers sit under the projects; their names sit on top and ignore the mouse.
   map.createPane('areas').style.zIndex = '350'
@@ -33,7 +36,7 @@ export function createBasicMap(container: HTMLElement): () => void {
   }
   const report = () => {
     const b = map.getBounds()
-    const south = isMobile() && S.sheet.peek() !== 'peek' ? map.containerPointToLatLng([0, innerHeight * 0.5]).lat
+    const south = S.listCovers() ? map.containerPointToLatLng([0, innerHeight * 0.5]).lat
       : tableCover() ? map.containerPointToLatLng([0, innerHeight - tableCover()]).lat : b.getSouth()
     // Leaflet counts zoom one step higher than MapLibre.
     batch(() => { S.zoom.value = map.getZoom() - 1; S.viewBounds.value = [[b.getWest(), south], [b.getEast(), b.getNorth()]] })
@@ -61,9 +64,9 @@ export function createBasicMap(container: HTMLElement): () => void {
   }
 
   /** A coloured line on a wider contrasting one, readable on the map and on photos. */
-  const outline = (shape: Parameters<typeof L.geoJSON>[0], color: string, weight: number, edge: string, edgeWeight: number, fill = 0) => [
+  const outline = (shape: Parameters<typeof L.geoJSON>[0], color: string, weight: number, edge: string, edgeWeight: number, fill = 0, dash?: string) => [
     L.geoJSON(shape, { interactive: false, pane: 'areas', style: { renderer: areas, color: edge, weight: edgeWeight, opacity: 1, fill: false } }),
-    L.geoJSON(shape, { interactive: false, pane: 'areas', style: { renderer: areas, color, weight, opacity: 1, fill: fill > 0, fillColor: color, fillOpacity: fill } }),
+    L.geoJSON(shape, { interactive: false, pane: 'areas', style: { renderer: areas, color, weight, opacity: 1, dashArray: dash, lineCap: dash ? 'butt' : 'round', fill: fill > 0, fillColor: color, fillOpacity: fill } }),
   ]
   const label = (at: L.LatLngTuple, text: string, kind: string, turn = 0) => {
     const el = document.createElement('span')
@@ -71,7 +74,7 @@ export function createBasicMap(container: HTMLElement): () => void {
     if (turn) el.style.rotate = `${turn}deg`
     return L.marker(at, { interactive: false, keyboard: false, pane: 'names', icon: L.divIcon({ className: `map-name ${kind}`, html: el, iconSize: [0, 0] }) })
   }
-  const groups = { streets: L.layerGroup().addTo(map), lots: L.layerGroup().addTo(map), districts: L.layerGroup().addTo(map), zoning: L.layerGroup().addTo(map) }
+  const groups = { streets: L.layerGroup().addTo(map), lots: L.layerGroup().addTo(map), districts: L.layerGroup().addTo(map), zoning: L.layerGroup().addTo(map), areas: L.layerGroup().addTo(map), areaNames: L.layerGroup().addTo(map) }
 
   /** Tax lot numbers that fit inside their lots, for what's on screen. */
   const nameLots = (lots: FeatureCollection) => {
@@ -107,7 +110,11 @@ export function createBasicMap(container: HTMLElement): () => void {
   fit(CITY_VIEW)
   started = true
   map.on('moveend', report)
-  map.on('click', (e) => { if (map.getZoom() >= 14) void S.showPlace({ point: [e.latlng.lng, e.latlng.lat] }) })
+  map.on('click', (e) => {
+    const at: LngLat = [e.latlng.lng, e.latlng.lat], area = areaAt(at)
+    if (area) S.selectArea(area, at)
+    else if (map.getZoom() >= 14) void S.showPlace({ point: at })
+  })
 
   let lastPlace = '', lastChosen: string | undefined
   const disposers = [
@@ -149,6 +156,31 @@ export function createBasicMap(container: HTMLElement): () => void {
       if (S.zoom.value >= 13) for (const f of labelPoints(data).features) if (f.geometry.type === 'Point') label(flip(f.geometry.coordinates as LngLat), String(f.properties?.zone), 'zone').addTo(groups.zoning)
     }),
     effect(() => {
+      groups.areas.clearLayers()
+      for (const id of AREA_LAYERS) {
+        if (!S.layers.value.has(id)) continue
+        const { edge, width, fill, dash } = AREA_DRAW[id]
+        outline(layerData[id].value, LAYER_STYLE[id].color, width, edge, width + 3, fill, dash?.map((n) => n * width).join(' ')).forEach((l) => l.addTo(groups.areas))
+      }
+      if (openArea.value) outline(openArea.value.feature, '#17130a', 5, '#fff', 10).forEach((l) => l.addTo(groups.areas))
+    }),
+    effect(() => {
+      groups.areaNames.clearLayers()
+      S.viewBounds.value
+      const taken: L.Point[] = []
+      for (const f of areaNames.value.features) {
+        if (f.geometry.type !== 'Point') continue
+        const at = flip(f.geometry.coordinates as LngLat), spot = map.latLngToContainerPoint(at)
+        if (taken.some((t) => Math.abs(t.x - spot.x) < 100 && Math.abs(t.y - spot.y) < 36)) continue
+        taken.push(spot)
+        label(at, S.zoom.value >= 12.3 ? `${f.properties!.name}\n${f.properties!.label}` : f.properties!.name, `area ${f.properties!.layer}`).addTo(groups.areaNames)
+      }
+    }),
+    effect(() => {
+      const b = openArea.value && bounds(vertices(openArea.value.feature.geometry))
+      if (b) fit(b, 16)
+    }),
+    effect(() => {
       groups.districts.clearLayers()
       if (!S.layers.value.has('districts')) return
       const data = layerData.districts.value
@@ -184,7 +216,7 @@ export function createBasicMap(container: HTMLElement): () => void {
       const b = bounds(S.visible.peek().map((p) => p.point))
       if (b) fit(b, 16)
     }),
-    effect(() => { S.sheet.value; S.tableOpen.value; report() }),
+    effect(() => { S.listCovers(); S.tableOpen.value; report() }),
   ]
   const observer = new ResizeObserver(() => map.invalidateSize())
   observer.observe(container)

@@ -8,6 +8,11 @@ export interface Place { label: string; point: LngLat; taxlot?: string; parcel?:
 export type Bounds = [LngLat, LngLat]
 export type SheetSnap = 'peek' | 'half' | 'full'
 
+/** Phones, held either way. The same rule is in styles.css. */
+const small = matchMedia('(max-width: 800px), (max-height: 500px)')
+export const phone = signal(small.matches)
+small.addEventListener('change', () => { phone.value = small.matches })
+
 const core = signal<Project[]>([])
 const permits = signal<Project[]>([])
 export const loadState = signal<'loading' | 'ready' | 'error'>('loading')
@@ -37,11 +42,12 @@ export const layers = signal<ReadonlySet<LayerId>>(new Set((asked.get('layers') 
 const REMEMBER = 'layers-open'
 /** Open on a first visit to a laptop; after that, however this person left it. Storage can be blocked, so it is optional. */
 export const layersOpen = signal((() => {
-  if (matchMedia('(max-width: 800px)').matches) return false
+  if (phone.peek()) return false
   try { return localStorage.getItem(REMEMBER) !== 'no' } catch { return true }
 })())
 export function showLayers(open: boolean): void {
   layersOpen.value = open
+  if (phone.peek()) return
   try { localStorage.setItem(REMEMBER, open ? 'yes' : 'no') } catch { /* private window */ }
 }
 export function toggleLayer(id: LayerId): void {
@@ -50,6 +56,26 @@ export function toggleLayer(id: LayerId): void {
   layers.value = next
 }
 export const sheet = signal<SheetSnap>('half')
+/** On a phone the list and the photo bar can be tucked off the left edge, like the layers. */
+export const listOut = signal(!matchMedia('(max-height: 500px)').matches)
+export const photosOut = signal(true)
+export const sourcesOpen = signal(false)
+/** Clear the map on a phone. The buttons on the left edge bring each bar back. */
+export function tuckBars(): void {
+  if (phone.peek()) batch(() => { listOut.value = false; photosOut.value = false; layersOpen.value = false })
+}
+export const showList = () => { if (phone.value) layersOpen.value = false; listOut.value = true; if (sheet.value === 'peek') sheet.value = 'half' }
+/** How much of the map's height the list covers on a phone. */
+export const listCovers = (): boolean => phone.value && listOut.value && sheet.value !== 'peek'
+
+/** The growth area or master plan being read about, as "layer/id", and where it was clicked. */
+export const selectedArea = signal<{ key: string; point?: LngLat } | null>(asked.has('area') ? { key: asked.get('area')! } : null)
+export function selectArea(key: string | null, point?: LngLat): void {
+  batch(() => {
+    selectedArea.value = key ? { key, point } : null
+    if (key) { selectedId.value = null; place.value = null; showList() }
+  })
+}
 
 export const all = computed(() => [...core.value, ...permits.value])
 const byId = computed(() => new Map(all.value.map((p) => [p.id, p])))
@@ -115,7 +141,8 @@ export function select(id: string | null): void {
     if (id) {
       const p = byId.value.get(id)
       if (p && !enabled.value.has(p.category)) toggle(p.category)
-      if (sheet.value === 'peek') sheet.value = 'half'
+      selectedArea.value = null
+      showList()
     }
   })
 }
@@ -125,6 +152,7 @@ effect(() => {
   const q = toParams(filter.value, enabled.value)
   if (q.get('show') === DEFAULT_ON.join(',')) q.delete('show')
   if (selectedId.value) q.set('project', selectedId.value)
+  if (selectedArea.value) q.set('area', selectedArea.value.key)
   if (tableOpen.value) q.set('table', '1')
   const on = LAYERS.filter((l) => layers.value.has(l)).join(',')
   if (on !== DEFAULT_LAYERS) q.set('layers', on)
@@ -139,7 +167,7 @@ export function closePlace(): void { place.value = null }
 /** Show an address, lot or clicked spot, then fill in the lot outline when it arrives. */
 export async function showPlace(at: { label?: string; point: LngLat; taxlot?: string }): Promise<void> {
   const next: Place = { label: at.label ?? 'This spot', point: at.point, taxlot: at.taxlot, parcelState: 'loading' }
-  batch(() => { select(null); place.value = next; if (sheet.value === 'peek') sheet.value = 'half' })
+  batch(() => { select(null); selectedArea.value = null; place.value = next; showList() })
   const query = at.taxlot ? `taxlot=${encodeURIComponent(at.taxlot)}` : `lng=${at.point[0]}&lat=${at.point[1]}`
   const parcel = await fetchJson<Parcel>(`/api/parcel?${query}`).catch(() => undefined)
   if (place.value !== next) return
