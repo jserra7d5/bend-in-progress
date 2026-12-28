@@ -42,7 +42,7 @@ Starts instantly from the committed copy, then refreshes in the background. If a
 | `GET /api/search?q=` | `SearchHit[]`: addresses, tax lots, projects |
 | `GET /api/parcel?taxlot=` or `?lng=&lat=` | `Parcel`: outline, acres, zoning, DIAL link. 400 / 404 / 502 with `{ error }` |
 | `GET /api/export?format=geojson\|csv` | filtered projects; 400 with `{ error }` on a bad query |
-| `GET /api/layers/districts\|zoning\|streets\|city-limits\|ugb\|expansion\|considered\|plans` | a whole reference layer as GeoJSON |
+| `GET /api/layers/districts\|zoning\|streets\|city-limits\|ugb\|expansion\|considered` | a whole reference layer as GeoJSON |
 | `GET /api/lots/:x/:y` | tax lots in one zoom-14 map tile, as GeoJSON |
 | `GET /api/lots/near?lng&lat&miles&format=csv` | tax lots inside or touching a circle, up to 2 miles; JSON without `format` |
 | `GET /api/sources` | `SourceStatus[]`: row counts, age, last error |

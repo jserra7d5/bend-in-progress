@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { toGeoJson } from '../server/lib/arcgis.ts'
-import { anchor, inPolygon, milesBetween } from '../shared/geo.ts'
+import { anchor, inPolygon, joinLines, milesBetween } from '../shared/geo.ts'
 import type { LngLat } from '../shared/types.ts'
 
 const outer: LngLat[] = [[0, 0], [0, 4], [4, 4], [4, 0], [0, 0]] // clockwise
@@ -18,4 +18,8 @@ it('anchors on the shape itself', () => {
 })
 it('measures miles', () => {
   expect(milesBetween([-121.3153, 44.0582], [-121.3153, 44.0727])).toBeCloseTo(1, 1)
+})
+
+it('joins blocks of a street end to end, whichever way each was drawn', () => {
+  expect(joinLines([[[0, 0], [1, 0]], [[2, 0], [1, 0]], [[2, 0], [3, 0]], [[9, 9], [8, 9]]])).toEqual([[[3, 0], [2, 0], [1, 0], [0, 0]], [[8, 9], [9, 9]]])
 })

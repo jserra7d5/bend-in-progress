@@ -24,5 +24,6 @@ export function composeAll(): Project[] {
     planning: c.planning.rows, permits: c.permits.rows, publicLots: c.publicLots.rows, schoolSites: c.schoolSites.rows, districts: c.districts.rows,
     capital: c.capital.rows, bond: c.bond.rows, cityPages: c.cityPages.rows, closures: c.closures.rows,
     parks: c.parks.rows, cameras: c.cameras.rows, highway: c.highway.rows,
+    planAreas: c.planAreas.rows, planApplications: c.planApplications.rows,
   })
 }

@@ -1,11 +1,11 @@
-import type { Geometry, MultiPolygon, Position } from 'geojson'
-import { bounds, vertices } from '../shared/geo.ts'
-import type { AreaInfo, Link } from '../shared/types.ts'
+import type { Geometry, Position } from 'geojson'
+import { anchor, bounds, vertices } from '../shared/geo.ts'
+import type { AreaInfo, Link, Project } from '../shared/types.ts'
 import { datasetPage } from './lib/arcgis.ts'
 import { PLAN_FIGURES, type PlanFigures } from './plan-figures.ts'
 import type { ApplicationRow, BoundaryRow, ExpansionRow, PlanAreaRow } from './sources/growth.ts'
 
-/** Turns raw growth and master plan rows into named, plainly described map areas. */
+/** Turns raw growth rows into named, plainly described map areas, and master plan rows into projects. */
 export interface Area { info: AreaInfo; shape: Geometry }
 
 const acres = (n: number): string => `${n.toLocaleString('en-US', { maximumFractionDigits: n < 100 ? 1 : 0 })} acres`
@@ -76,36 +76,40 @@ function planFacts(f: PlanFigures | undefined, size: number): [string, string][]
   ]
 }
 
-const planInfo = (name: string, status: string, size: number, text: string, more: { facts?: [string, string][]; links: Link[] }): AreaInfo => {
+const PLAN_STEPS = ['City review', 'Approved']
+
+function toProject(name: string, size: number, shape: Geometry, own: Pick<Project, 'step' | 'status' | 'links'> & Partial<Project>): Project {
   const f = PLAN_FIGURES[name]
   return {
-    id: slug(name), name, status, label: [acres(f?.acres ?? size), f?.homes?.short].filter(Boolean).join(', '),
-    text: [text, f?.note].filter(Boolean).join(' '), facts: [...planFacts(f, size), ...(more.facts ?? [])], links: [...(f?.links ?? []), ...more.links],
+    id: `plan-${slug(name)}`, category: 'plans', title: name, kind: 'Master plan', agency: 'City of Bend', point: anchor(shape)!, shape, steps: PLAN_STEPS,
+    explainer: 'A plan for how a whole area will be laid out, with its homes, shops, schools, parks and streets. Each building still needs its own permits.',
+    label: [acres(f?.acres ?? size), f?.homes?.short].filter(Boolean).join(', '),
+    // One number for sorting and filtering: the lowest the document gives. The facts keep its exact words.
+    units: Number(f?.homes?.total.match(/[\d,]+/)?.[0].replace(',', '')) || undefined,
+    ...own,
+    summary: [own.summary, f?.note].filter(Boolean).join(' ') || undefined,
+    facts: [...planFacts(f, size), ...(own.facts ?? [])], links: [...(f?.links ?? []), ...own.links],
   }
 }
 
 const polygons = (g: Geometry): Position[][][] => (g.type === 'MultiPolygon' ? g.coordinates : g.type === 'Polygon' ? [g.coordinates] : [])
 
-/** Adopted plans first, then applications the city hasn't decided. One area per plan, however many pieces it was drawn in. */
-export function masterPlans(rows: PlanAreaRow[], applications: ApplicationRow[]): Area[] {
+/** Adopted plans first, then applications the city hasn't decided. One project per plan, however many pieces it was drawn in. */
+export function masterPlans(rows: PlanAreaRow[], applications: ApplicationRow[]): Project[] {
   const byName = new Map<string, PlanAreaRow[]>()
   for (const r of rows) byName.set(planName(r.name), [...(byName.get(planName(r.name)) ?? []), r])
-  const adopted = [...byName].map(([name, all]): Area => {
+  const adopted = [...byName].map(([name, all]) => {
     // Rows with a subarea sit inside the outline; they stand in for it only when there is none.
     const outlines = all.some((r) => !r.subarea) ? all.filter((r) => !r.subarea) : all
     // The city has drawn some outlines twice.
     const whole = [...new Map(outlines.map((r) => [bounds(vertices(r.shape))!.flat().map((n) => n.toFixed(3)).join(), r])).values()]
-    const shape: MultiPolygon = { type: 'MultiPolygon', coordinates: whole.flatMap((r) => polygons(r.shape)) }
     const when = [...new Set(whole.flatMap((r) => (r.adopted ? [r.adopted.replace('Sepetember', 'September')] : [])))].join('; ')
-    return { shape, info: planInfo(name, 'Adopted master plan', whole.reduce((n, r) => n + r.acres, 0), 'The city has approved this plan for how the whole area will be laid out. Each building still needs its own permits.', {
-      facts: when ? [['Adopted', when]] : [], links: [{ label: 'City data on planned districts', url: datasetPage('2747c03f02e9480496fe566a1b51fa1a') }],
-    }) }
+    return toProject(name, whole.reduce((n, r) => n + r.acres, 0), { type: 'MultiPolygon', coordinates: whole.flatMap((r) => polygons(r.shape)) }, {
+      step: 1, status: 'Approved', facts: when ? [['Adopted', when]] : [], links: [{ label: 'City data on planned districts', url: datasetPage('2747c03f02e9480496fe566a1b51fa1a') }],
+    })
   })
-  const pending = applications.filter((r) => !byName.has(planName(r.title ?? r.number))).map((r): Area => ({
-    shape: r.shape,
-    info: planInfo(planName(r.title ?? r.number), 'Master plan application', r.acres, 'The city has this application but has not approved it, so the numbers may change.', {
-      facts: [['City status', r.status], ...(r.filed ? [['Filed', month(r.filed)] as [string, string]] : [])], links: [applicationLink(r.number)],
-    }),
+  const pending = applications.filter((r) => !byName.has(planName(r.title ?? r.number))).map((r) => toProject(planName(r.title ?? r.number), r.acres, r.shape, {
+    step: 0, status: r.status, start: r.filed, summary: 'The city has this application but has not approved it, so the numbers may change.', links: [applicationLink(r.number)],
   }))
-  return [...adopted.sort((a, b) => a.info.name.localeCompare(b.info.name)), ...pending]
+  return [...adopted.sort((a, b) => a.title.localeCompare(b.title)), ...pending]
 }

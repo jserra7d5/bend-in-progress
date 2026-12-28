@@ -16,4 +16,9 @@ Choices that would be easy to undo by accident, and why they were made. Newest a
 - **Homes and acres in master plans are copied by hand** into `server/plan-figures.ts`, with a link to each document. They came from summaries, because those sites refuse automated visits, and the page says so until someone checks them. The city's map data has only outlines and names. A figure we couldn't find reads "Not listed", never zero or a guess.
 - **"Considered for expansion" shows only the two sites offered in 2024.** The city's next growth plan hasn't published candidate areas yet.
 - **Dragging the map on a phone tucks every bar off the left edge.** The buttons there bring them back, and picking something brings the details back. Tucking isn't remembered for the next visit.
-- **Clicking inside a plan or expansion area opens it instead of the tax lot.** The details have a button for the lot at that spot.
+- **Master plans are a project type, not a map layer.** They sit in the list, table, filters and downloads with everything else. A plan's own application is folded into it so it doesn't show twice.
+- **Zoomed in with tax lots on, clicking inside a master plan opens the tax lot.** Plans cover whole neighborhoods, so otherwise no lot there could be clicked. The plan opens from its pin.
+- **Clicking inside an expansion area opens it instead of the tax lot.** The details have a button for the lot at that spot.
+- **The UGB is a wide line with the city limits as thin dashes on top**, because they follow the same edge for miles.
+- **City data names the major streets until zoom 13.** The basemap has almost none that far out.
+- **The map can't be turned or tilted.** The compass button was removed on request, and without it a turned map has no obvious way back.

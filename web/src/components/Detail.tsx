@@ -22,13 +22,14 @@ function Stage({ p }: { p: Project }) {
 function facts(p: Project): [string, string][] {
   const fromPermit = p.filings?.length && p.agency === 'City of Bend'
   const finish = futureFinish(p)
-  const out: [string, string | undefined][] = [
+  const filed: [string, string | undefined] = [fromPermit ? 'First filed' : 'Started', p.start && p.start <= new Date().toISOString() ? when(p.start, p.category === 'closures') : undefined]
+  const out: [string, string | undefined][] = p.facts ? [...p.facts, ['Neighborhood', p.district], filed] : [
     [fromPermit ? 'Value on permit' : 'Budget', p.budget && p.budget >= 500 ? money(p.budget) : undefined],
     ['Neighborhood', p.district],
     [p.taxlots && p.taxlots.length > 1 ? 'Tax lots' : 'Tax lot', p.taxlots?.slice(0, 6).join(', ')],
     ['Homes', p.units && p.units > 1 ? p.units.toLocaleString('en-US') : undefined],
     ['Size', p.sqft ? `${Math.round(p.sqft).toLocaleString('en-US')} sq ft` : undefined],
-    [fromPermit ? 'First filed' : 'Started', p.start && p.start <= new Date().toISOString() ? when(p.start, p.category === 'closures') : undefined],
+    filed,
     [p.category === 'closures' ? 'Ends' : 'Expected finish', finish && when(finish, p.category === 'closures')],
   ]
   return out.filter((f): f is [string, string] => f[1] !== undefined)
@@ -54,7 +55,8 @@ export function Detail({ p }: { p: Project }) {
         <div><p class="kind">{p.kind}</p><h2>{p.title}</h2>{p.address && !p.title.includes(p.address) && <p class="addr">{p.address}</p>}</div>
       </header>
       <Stage p={p} />
-      {facts(p).length > 0 && <dl class="facts">{facts(p).map(([k, v]) => <div key={k} class={v.length > 26 ? 'wide' : ''}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+      {facts(p).length > 0 && <dl class="facts">{facts(p).map(([k, v]) => <div key={k} class={v.length > 26 ? 'wide' : ''}><dt>{k}</dt><dd class={v === 'Not listed' ? 'unlisted' : ''}>{v}</dd></div>)}</dl>}
+      {p.category === 'plans' && <p class="source">These numbers come from summaries of city documents and haven’t been checked against the full text. Plans also change, so confirm them in the documents below. “Not listed” means we didn’t find a number, not that there is none.</p>}
       {first && <a class="primary" href={first.url} target="_blank" rel="noopener noreferrer"><span>{first.label}</span><Icon name="out" /></a>}
       {p.explainer && <div class="explain"><h3>What a “{p.kind}” is</h3><p>{p.explainer}</p></div>}
       {p.summary && <div><h3>What’s planned</h3><p>{p.summary}</p></div>}

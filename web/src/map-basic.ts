@@ -1,5 +1,5 @@
 import { batch, effect } from '@preact/signals'
-import type { FeatureCollection } from 'geojson'
+import type { FeatureCollection, Point } from 'geojson'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { anchor, bounds, vertices } from '../../shared/geo.ts'
@@ -7,7 +7,7 @@ import { AREA_LAYERS } from '../../shared/layers.ts'
 import type { LngLat, Project } from '../../shared/types.ts'
 import { CATEGORY } from './categories.ts'
 import { radiusLabel } from './format.ts'
-import { AREA_DRAW, areaAt, areaNames, BUFFER_COLOR, labelPoints, layerData, LAYER_STYLE, LOT_ZOOM, openArea, plainMap, zoomToLots } from './layers.ts'
+import { AREA_DRAW, areaAt, areaNames, BUFFER_COLOR, labelPoints, layerData, LAYER_STYLE, LOT_ZOOM, lotsShown, openArea, plainMap, planNames, zoomToLots } from './layers.ts'
 import { circleAround, CITY_VIEW, IMAGERY, padding, tableCover, TILES } from './map.ts'
 import * as S from './state.ts'
 
@@ -56,7 +56,7 @@ export function createBasicMap(container: HTMLElement): () => void {
   }
   const add = (p: Project) => {
     const color = CATEGORY[p.category].color
-    const shape = p.shape && L.geoJSON(p.shape, { style: { color, opacity: 0.75 }, pointToLayer: (_, at) => L.circleMarker(at, { radius: 5, color }) }).on('click', click(p.id)).addTo(projects)
+    const shape = p.shape && L.geoJSON(p.shape, { style: { color, opacity: 0.75 }, pointToLayer: (_, at) => L.circleMarker(at, { radius: 5, color }) }).on('click', (e) => { if (!(p.category === 'plans' && lotsShown())) click(p.id)(e) }).addTo(projects)
     const dot = L.circleMarker(flip(p.point), { fillColor: color, fillOpacity: 0.9, color: '#fff' })
       .bindTooltip(() => { const el = document.createElement('span'); el.textContent = p.title; return el }).on('click', click(p.id)).addTo(projects)
     drawn.set(p.id, { p, dot, shape })
@@ -167,13 +167,13 @@ export function createBasicMap(container: HTMLElement): () => void {
     effect(() => {
       groups.areaNames.clearLayers()
       S.viewBounds.value
-      const taken: L.Point[] = []
-      for (const f of areaNames.value.features) {
+      const taken = S.layers.value.has('districts') ? labelPoints(layerData.districts.value).features.map((f) => map.latLngToContainerPoint(flip((f.geometry as Point).coordinates as LngLat))) : []
+      for (const f of [...areaNames.value.features, ...planNames.value.features]) {
         if (f.geometry.type !== 'Point') continue
         const at = flip(f.geometry.coordinates as LngLat), spot = map.latLngToContainerPoint(at)
         if (taken.some((t) => Math.abs(t.x - spot.x) < 100 && Math.abs(t.y - spot.y) < 36)) continue
         taken.push(spot)
-        label(at, S.zoom.value >= 12.3 ? `${f.properties!.name}\n${f.properties!.label}` : f.properties!.name, `area ${f.properties!.layer}`).addTo(groups.areaNames)
+        label(at, S.zoom.value >= 12.3 ? `${f.properties!.name}\n${f.properties!.label}` : f.properties!.name, `area ${f.properties!.layer ?? 'plan'}`).addTo(groups.areaNames)
       }
     }),
     effect(() => {
@@ -184,7 +184,8 @@ export function createBasicMap(container: HTMLElement): () => void {
       groups.districts.clearLayers()
       if (!S.layers.value.has('districts')) return
       const data = layerData.districts.value
-      outline(data, LAYER_STYLE.districts.color, 3.5, '#17130a', 7).forEach((l) => l.addTo(groups.districts))
+      outline(data, LAYER_STYLE.districts.color, 3.5, '#17130a', 7).reverse().forEach((l) => l.addTo(groups.districts).bringToBack())
+      groups.zoning.eachLayer((l) => (l as L.GeoJSON).bringToBack())
       for (const f of labelPoints(data).features) if (f.geometry.type === 'Point') label(flip(f.geometry.coordinates as LngLat), String(f.properties?.name), 'district').addTo(groups.districts)
     }),
     effect(() => {
@@ -209,7 +210,7 @@ export function createBasicMap(container: HTMLElement): () => void {
       air = L.tileLayer(`${TILES}/${photo.service}/MapServer/tile/{z}/{y}/{x}`, { minZoom: photo.minzoom, maxZoom: 20, attribution: 'Aerial photos: City of Bend' }).addTo(map)
       // Keep the previous year underneath until this one has loaded, so there is no flash.
       if (old) { air.once('load', () => old.remove()); setTimeout(() => old.remove(), 4000) }
-      if (map.getZoom() < 14) map.flyTo(map.getCenter(), 15, { duration: 0.8 })
+      if (map.getZoom() < 14 && !S.framed()) map.flyTo(map.getCenter(), 15, { duration: 0.8 })
     }),
     effect(() => {
       if (!S.frameResults.value) return

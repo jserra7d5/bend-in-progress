@@ -1,10 +1,10 @@
 import { computed, effect, type Signal, signal } from '@preact/signals'
 import type { Feature, FeatureCollection } from 'geojson'
 import { districtAt } from '../../shared/filter.ts'
-import { anchor, gridCells, inPolygon } from '../../shared/geo.ts'
+import { anchor, gridCells, inPolygon, joinLines, milesBetween } from '../../shared/geo.ts'
 import { AREA_LAYERS, type AreaLayerId, LAYERS, type LayerId } from '../../shared/layers.ts'
 import type { AreaInfo, LngLat } from '../../shared/types.ts'
-import { fetchJson, layers, place, selectedArea, viewBounds, zoom } from './state.ts'
+import { fetchJson, layers, place, selectedArea, viewBounds, visible, zoom } from './state.ts'
 
 /** One strong colour each, none of them used by project pins. Dark or white edges keep them clear on photos. */
 export const LAYER_STYLE: Record<LayerId, { label: string; hint: string; color: string }> = {
@@ -16,15 +16,13 @@ export const LAYER_STYLE: Record<LayerId, { label: string; hint: string; color: 
   ugb: { label: 'Urban growth boundary (UGB)', hint: 'Where Bend may grow', color: '#00cdf2' },
   expansion: { label: 'UGB expansion areas', hint: 'Added since 2016', color: '#a5e000' },
   considered: { label: 'Considered for expansion', hint: 'Sites offered to the city in 2024', color: '#00d49a' },
-  plans: { label: 'Master plans', hint: 'Homes, acres, parks and more', color: '#5a31f4' },
 }
 /** How the outlines are drawn. `dash` is in line widths, as MapLibre counts it. */
 export const AREA_DRAW: Record<AreaLayerId, { edge: string; width: number; fill: number; dash?: [number, number] }> = {
   expansion: { edge: '#26330a', width: 2.5, fill: 0.24 },
   considered: { edge: '#063b2c', width: 3, fill: 0.3, dash: [2.5, 1.5] },
-  plans: { edge: '#ffffff', width: 2.5, fill: 0.28 },
-  'city-limits': { edge: '#17130a', width: 2, fill: 0, dash: [4, 2.5] },
-  ugb: { edge: '#07313a', width: 3.5, fill: 0 },
+  'city-limits': { edge: '#17130a', width: 1.8, fill: 0, dash: [4, 2.5] },
+  ugb: { edge: '#07313a', width: 7, fill: 0 },
 }
 export const BUFFER_COLOR = '#16207a'
 /** Lots are too small to read, and too many to draw, further out than this. */
@@ -37,6 +35,8 @@ export const NOTHING: FeatureCollection = { type: 'FeatureCollection', features:
 export const plainMap = signal(false)
 /** Bumped to ask the map to move in until tax lots show. */
 export const zoomToLots = signal(0)
+/** Close in, a click inside a master plan means the tax lot; the plan opens from its pin. */
+export const lotsShown = (): boolean => layers.peek().has('lots') && zoom.peek() >= LOT_ZOOM
 export const lotsTooFar = computed(() => layers.value.has('lots') && zoom.value < LOT_ZOOM)
 export const lotNumbersTooFar = computed(() => layers.value.has('lots') && zoom.value < LOT_NUMBER_ZOOM)
 export const failed = signal<ReadonlySet<LayerId>>(new Set())
@@ -73,7 +73,7 @@ export function startLayers(): () => void {
   let shown = ''
   const stops = [
     effect(() => {
-      for (const id of LAYERS) if (id !== 'lots' && layers.value.has(id) && (id !== 'streets' || plainMap.value)) void loadWhole(id)
+      for (const id of LAYERS) if (id !== 'lots' && layers.value.has(id)) void loadWhole(id)
       // The place panel names the district even when the layer is off.
       if (place.value) void loadWhole('districts')
     }),
@@ -133,9 +133,26 @@ export const openArea = computed(() => {
 })
 
 /** Names for the areas that are switched on, in dark shades of their layer's color. */
-const INK: Partial<Record<LayerId, string>> = { plans: '#3a17b8', expansion: '#33470a', considered: '#00533c' }
+const INK: Partial<Record<LayerId, string>> = { expansion: '#33470a', considered: '#00533c' }
 export const areaNames = computed((): FeatureCollection => ({
   type: 'FeatureCollection',
   features: OPENS.filter((id) => layers.value.has(id)).flatMap((id) =>
     labelPoints(layerData[id].value).features.map((f) => ({ ...f, properties: { name: areaInfo(f).name, label: areaInfo(f).label ?? '', layer: id, ink: INK[id] } }))),
+}))
+
+/** Bend's through streets, longest first, so they win the space when names compete. */
+export const mainStreets = computed((): FeatureCollection => {
+  const blocks = new Map<string, LngLat[][]>()
+  for (const { geometry, properties } of layerData.streets.value.features) {
+    if (geometry.type !== 'MultiLineString' || !properties?.main || /ramp/i.test(properties.name)) continue
+    blocks.set(properties.name, [...(blocks.get(properties.name) ?? []), ...(geometry.coordinates as LngLat[][])])
+  }
+  return { type: 'FeatureCollection', features: [...blocks].flatMap(([name, lines]) => joinLines(lines).map((coordinates): Feature => (
+    { type: 'Feature', geometry: { type: 'LineString', coordinates }, properties: { name, rank: -coordinates.reduce((sum, p, i) => sum + (i ? milesBetween(coordinates[i - 1]!, p) : 0), 0) } }))) }
+})
+
+/** Each master plan's name goes under its pin. */
+export const planNames = computed((): FeatureCollection => ({
+  type: 'FeatureCollection',
+  features: visible.value.flatMap((p) => (p.category === 'plans' ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: p.point }, properties: { name: p.title, label: p.label } }] : [])),
 }))

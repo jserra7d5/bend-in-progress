@@ -54,7 +54,7 @@ export function App() {
       <SourceDialog />
       <Disclaimer class="map-notice" />
       <Panel>
-        {p ? <Detail key={p.id} p={p} /> : openArea.value ? <AreaView {...openArea.value} /> : (
+        {p ? <Detail key={p.id} p={p} /> : openArea.value ? <AreaView feature={openArea.value.feature} /> : (
           <>
             {place.value ? null : <Layers />}
             <ActiveFilters />

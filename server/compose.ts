@@ -1,9 +1,11 @@
 import { districtAt } from '../shared/filter.ts'
 import { anchor, inPolygon, milesBetween, vertices } from '../shared/geo.ts'
 import type { Category, Filing, Link, LngLat, Project } from '../shared/types.ts'
+import { masterPlans } from './growth.ts'
 import { explain, isMinorPlanning, plainKind } from './glossary.ts'
 import { clip, cleanAddress, cleanPermitText, decodeEntities, safeUrl, tenantName, titleCase, unshout } from './lib/text.ts'
 import type { BondRow, CapitalRow, CityPage, ClosureRow, District, PermitRow, PlanningRow, PublicLot, PublicOwner, SchoolSite } from './sources/city.ts'
+import type { ApplicationRow, PlanAreaRow } from './sources/growth.ts'
 import type { ParkRow } from './sources/parks.ts'
 import type { CameraRow, HighwayRow } from './sources/state.ts'
 
@@ -11,6 +13,7 @@ export interface Raw {
   planning: PlanningRow[]; permits: PermitRow[]; publicLots: PublicLot[]; schoolSites: SchoolSite[]; districts: District[]
   capital: CapitalRow[]; bond: BondRow[]; cityPages: CityPage[]; closures: ClosureRow[]
   parks: ParkRow[]; cameras: CameraRow[]; highway: HighwayRow[]
+  planAreas: PlanAreaRow[]; planApplications: ApplicationRow[]
 }
 
 export const CITY_PROJECTS_URL = 'https://bendoregon.gov/city-projects'
@@ -20,12 +23,14 @@ export const filingUrl = (system: 'Planning' | 'Permit', number: string): string
 
 /** Turn every source's rows into one list of projects. Pure: same input, same output. */
 export function compose(raw: Raw): Project[] {
-  const filings = composeFilings(raw)
+  const plans = masterPlans(raw.planAreas, raw.planApplications)
+  const filings = attachPlanFilings(plans, composeFilings(raw))
   const parks = raw.parks.map((p) => composePark(p, filings))
   const absorbed = new Set(parks.flatMap((p) => p.filings?.map((f) => f.number) ?? []))
   const projects = [
     ...composeCapital(raw.capital, raw.bond, raw.cityPages),
     ...composeHighway(raw.highway),
+    ...plans,
     ...parks,
     ...filings.filter((p) => !(p.category === 'parks' && p.filings!.some((f) => absorbed.has(f.number)))),
     ...raw.closures.map(composeClosure).filter((p) => p !== undefined),
@@ -33,6 +38,15 @@ export function compose(raw: Raw): Project[] {
   ]
   for (const p of projects) p.district = districtAt(p.point, raw.districts)
   return projects
+}
+
+/** A master plan's own application also arrives as an ordinary filing. Move it onto the plan it sits in; return the rest. */
+export function attachPlanFilings(plans: Project[], filings: Project[]): Project[] {
+  return filings.filter((p) => {
+    const plan = p.filings?.every((f) => f.type === 'Major Master Plan') ? plans.find((x) => inPolygon(p.point, x.shape!)) : undefined
+    if (plan) plan.filings = [...(plan.filings ?? []), ...p.filings!]
+    return !plan
+  })
 }
 
 // ---------------------------------------------------------------- planning + permits

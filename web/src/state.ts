@@ -19,7 +19,7 @@ export const loadState = signal<'loading' | 'ready' | 'error'>('loading')
 export const permitState = signal<'idle' | 'loading' | 'ready' | 'error'>('idle')
 export const generatedAt = signal('')
 
-const DEFAULT_ON: Category[] = ['development', 'transportation', 'parks', 'schools', 'closures']
+const DEFAULT_ON: Category[] = ['development', 'transportation', 'parks', 'schools', 'plans', 'closures']
 const linked = (() => { try { return fromParams(new URL(location.href).searchParams) } catch { return { filter: EMPTY, categories: undefined } } })()
 export const enabled = signal<ReadonlySet<Category>>(new Set(linked.categories ?? DEFAULT_ON))
 export const filter = signal<Filter>({ ...linked.filter, bbox: undefined, near: undefined })
@@ -35,7 +35,8 @@ export const radius = signal(0.5)
 export const viewBounds = signal<Bounds | null>(null)
 export const zoom = signal(11)
 const asked = new URL(location.href).searchParams
-const DEFAULT_LAYERS = 'streets'
+/** In the order of LAYERS, so an unchanged map keeps a short address. */
+const DEFAULT_LAYERS = 'streets,lots,districts,city-limits,ugb'
 export const imagery = signal<number | null>([2004, 2013, 2019, 2022, 2026].find((y) => String(y) === asked.get('photo')) ?? null)
 /** Reference layers switched on, apart from the projects themselves. */
 export const layers = signal<ReadonlySet<LayerId>>(new Set((asked.get('layers') ?? DEFAULT_LAYERS).split(',').filter((l): l is LayerId => (LAYERS as readonly string[]).includes(l))))
@@ -56,19 +57,19 @@ export function toggleLayer(id: LayerId): void {
   layers.value = next
 }
 export const sheet = signal<SheetSnap>('half')
-/** On a phone the list and the photo bar can be tucked off the left edge, like the layers. */
+/** On a phone the list and the basemap bar can be tucked off the left edge, like the layers. */
 export const listOut = signal(!matchMedia('(max-height: 500px)').matches)
-export const photosOut = signal(true)
+export const basemapOut = signal(true)
 export const sourcesOpen = signal(false)
 /** Clear the map on a phone. The buttons on the left edge bring each bar back. */
 export function tuckBars(): void {
-  if (phone.peek()) batch(() => { listOut.value = false; photosOut.value = false; layersOpen.value = false })
+  if (phone.peek()) batch(() => { listOut.value = false; basemapOut.value = false; layersOpen.value = false })
 }
 export const showList = () => { if (phone.value) layersOpen.value = false; listOut.value = true; if (sheet.value === 'peek') sheet.value = 'half' }
 /** How much of the map's height the list covers on a phone. */
 export const listCovers = (): boolean => phone.value && listOut.value && sheet.value !== 'peek'
 
-/** The growth area or master plan being read about, as "layer/id", and where it was clicked. */
+/** The growth area being read about, as "layer/id", and where it was clicked. */
 export const selectedArea = signal<{ key: string; point?: LngLat } | null>(asked.has('area') ? { key: asked.get('area')! } : null)
 export function selectArea(key: string | null, point?: LngLat): void {
   batch(() => {
@@ -83,6 +84,8 @@ const byId = computed(() => new Map(all.value.map((p) => [p.id, p])))
 export const candidates = computed(() => all.value.filter((p) => enabled.value.has(p.category)))
 export const visible = computed(() => candidates.value.filter(matcher(filter.value)))
 export const selected = computed(() => (selectedId.value ? byId.value.get(selectedId.value) : undefined))
+/** Something is open and the map is already framed around it, so photos shouldn't move the view. */
+export const framed = (): boolean => Boolean(selected.peek() ?? selectedArea.peek() ?? place.peek())
 export const counts = computed(() => {
   const n: Partial<Record<Category, number>> = {}
   for (const p of all.value) n[p.category] = (n[p.category] ?? 0) + 1

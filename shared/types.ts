@@ -2,7 +2,7 @@ import type { Geometry } from 'geojson'
 
 /** The four things the request asked for come first; the rest are extras. */
 export const CATEGORIES = [
-  'development', 'transportation', 'parks', 'schools',
+  'development', 'transportation', 'parks', 'schools', 'plans',
   'closures', 'utilities', 'permits', 'cameras',
 ] as const
 export type Category = (typeof CATEGORIES)[number]
@@ -46,6 +46,10 @@ export interface Project {
   units?: number
   sqft?: number
   percentComplete?: number
+  /** Figures that only this kind of project has, already worded. Shown first. */
+  facts?: [label: string, value: string][]
+  /** Second line of the name written on the map. Only master plans have their names there. */
+  label?: string
   image?: string
   contact?: { name?: string; phone?: string; email?: string }
   filings?: Filing[]
@@ -76,7 +80,7 @@ export interface Parcel {
   dialUrl: string
 }
 
-/** What people read about a growth area or master plan. Travels as the properties of its outline. */
+/** What people read about a growth area. Travels as the properties of its outline. */
 export interface AreaInfo {
   id: string
   name: string

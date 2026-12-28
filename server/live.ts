@@ -6,8 +6,6 @@ import * as growth from './growth.ts'
 const state = new State()
 const rebuild = () => state.setProjects(composeAll(), new Date().toISOString())
 
-const setPlans = () => state.setAreas('plans', growth.masterPlans(cells.planAreas.rows, cells.planApplications.rows))
-
 /** What to rebuild when one of these lands. Every other source feeds the project list. */
 const publish: Record<string, () => void> = {
   addresses: () => state.setAddresses(cells.addresses.rows),
@@ -18,8 +16,6 @@ const publish: Record<string, () => void> = {
   ugb: () => state.setAreas('ugb', growth.boundary('Urban growth boundary', cells.ugb.rows)),
   'expansion-areas': () => state.setAreas('expansion', growth.expansionAreas(cells.expansion.rows)),
   'considered-sites': () => state.setAreas('considered', growth.consideredSites(cells.considered.rows)),
-  'master-plans': setPlans,
-  'master-plan-applications': setPlans,
   districts: () => { state.setDistricts(cells.districts.rows); rebuild() },
 }
 

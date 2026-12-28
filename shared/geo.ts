@@ -81,3 +81,24 @@ export function gridCells([[w, s], [e, n]]: [LngLat, LngLat]): string[] {
   for (let x = column(w); x <= column(e); x++) for (let y = row(n); y <= row(s); y++) out.push(`${x}/${y}`)
   return out
 }
+
+/** Join lines that share an end, whichever way each was drawn, into the longest runs a simple walk finds. */
+export function joinLines(lines: LngLat[][]): LngLat[][] {
+  const key = (p: LngLat) => p.map((n) => n.toFixed(5)).join()
+  const at = new Map<string, number[]>()
+  lines.forEach((l, i) => { for (const end of [l[0]!, l.at(-1)!]) at.set(key(end), [...(at.get(key(end)) ?? []), i]) })
+  const used = new Set<number>()
+  const extend = (run: LngLat[]) => {
+    for (;;) {
+      const end = key(run.at(-1)!), next = at.get(end)!.find((i) => !used.has(i))
+      if (next === undefined) return run
+      used.add(next)
+      run.push(...(key(lines[next]![0]!) === end ? lines[next]! : [...lines[next]!].reverse()).slice(1))
+    }
+  }
+  return lines.flatMap((l, i) => {
+    if (used.has(i)) return []
+    used.add(i)
+    return [extend(extend([...l]).reverse())]
+  })
+}

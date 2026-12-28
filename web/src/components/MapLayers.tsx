@@ -6,7 +6,7 @@ import { Icon } from './Icon.tsx'
 import { Disclaimer } from './Sources.tsx'
 
 const GROUPS: { title: string; ids: LayerId[] }[] = [
-  { title: 'Growth and plans', ids: ['plans', 'city-limits', 'ugb', 'expansion', 'considered'] },
+  { title: 'Growth', ids: ['city-limits', 'ugb', 'expansion', 'considered'] },
   { title: 'Streets, lots and zoning', ids: ['streets', 'lots', 'districts', 'zoning'] },
 ]
 
@@ -23,7 +23,7 @@ const ART: Record<LayerId, ComponentChildren> = {
   lots: <><rect width="32" height="32" fill="#fff" /><path d="M0 13 32 9M0 23l32-4M10 0v11.700M21 0v10.300M7 22.100V32M17 20.900V32M26 19.800V32" fill="none" stroke="#d6006c" stroke-width="2" /></>,
   districts: <><rect width="32" height="32" fill="#e3ebe4" /><g fill="none" stroke-linejoin="round"><path d="M-2 9l11 3 4 9 10-2 4-8 7-3M13 21l-2 13" stroke="#17130a" stroke-width="6.500" /><path d="M-2 9l11 3 4 9 10-2 4-8 7-3M13 21l-2 13" stroke="#ffb000" stroke-width="3" /></g></>,
   zoning: <><rect width="32" height="32" fill="#f5c518" /><path d="M17-1 14 14 33 17V-1z" fill="#ff8fc7" /><path d="M14 14 11 33h22V17z" fill="#2f9be0" /><path d="M17-1 14 14 11 33M14 14l19 3" fill="none" stroke="#fff" stroke-width="1.800" /></>,
-  'city-limits': areaArt('city-limits'), ugb: areaArt('ugb'), expansion: areaArt('expansion'), considered: areaArt('considered'), plans: areaArt('plans'),
+  'city-limits': areaArt('city-limits'), ugb: areaArt('ugb'), expansion: areaArt('expansion'), considered: areaArt('considered'),
 }
 const Swatch = ({ id }: { id: LayerId }) => <svg class="swatch" viewBox="0 0 32 32" aria-hidden="true">{ART[id]}</svg>
 
@@ -54,7 +54,7 @@ export function MapLayers() {
           <div key={id}>
             <label><input type="checkbox" checked={on || fixed} disabled={fixed} onChange={() => toggleLayer(id)} /><Swatch id={id} /><span>{LAYER_STYLE[id].label}{hint && <small>{hint}</small>}</span></label>
             {id === 'lots' && lotNumbersTooFar.value && <button type="button" class="nudge" onClick={() => { zoomToLots.value++ }}>{lotsTooFar.value ? 'Zoom in to see tax lots' : 'Zoom in to see lot numbers'}</button>}
-            {(id === 'plans' || id === 'expansion' || id === 'considered') && on && <AreaList id={id} />}
+            {(id === 'expansion' || id === 'considered') && on && <AreaList id={id} />}
             {id === 'zoning' && on && <ul class="zones">{Object.values(ZONE_GROUPS).map((z) => <li key={z.label}><i style={{ background: z.color }} />{z.label}</li>)}</ul>}
           </div>
         )
