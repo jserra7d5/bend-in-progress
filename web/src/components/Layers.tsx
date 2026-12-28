@@ -18,7 +18,7 @@ function Row({ c }: { c: Category }) {
 }
 
 export const Layers = () => (
-  <fieldset class="layers">
+  <fieldset class="kinds">
     <legend class="sr">Show on the map</legend>
     {PRIMARY.map((c) => <Row key={c} c={c} />)}
     <details>

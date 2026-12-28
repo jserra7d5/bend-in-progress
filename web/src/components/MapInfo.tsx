@@ -19,6 +19,7 @@ export function MapInfo() {
     <div class="map-info">
       {open && (
         <div id="map-info">
+          <p>An unofficial demo built on public data.</p>
           <Disclaimer />
           <p>Map: {!plainMap.value && <><Out to="https://openfreemap.org">OpenFreeMap</Out> © <Out to="https://www.openmaptiles.org/">OpenMapTiles</Out>, data from </>}<Out to="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</Out>.{imagery.value !== null && ' Aerial photos: City of Bend.'}</p>
         </div>
