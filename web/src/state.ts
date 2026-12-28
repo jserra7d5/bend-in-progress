@@ -1,0 +1,157 @@
+import { batch, computed, effect, signal } from '@preact/signals'
+import { EMPTY, type Filter, fromParams, matcher, toParams } from '../../shared/filter.ts'
+import { milesBetween } from '../../shared/geo.ts'
+import { LAYERS, type LayerId } from '../../shared/layers.ts'
+import type { Category, LngLat, Parcel, Project, SearchHit, Snapshot } from '../../shared/types.ts'
+
+export interface Place { label: string; point: LngLat; taxlot?: string; parcel?: Parcel; parcelState: 'loading' | 'ready' | 'none' }
+export type Bounds = [LngLat, LngLat]
+export type SheetSnap = 'peek' | 'half' | 'full'
+
+const core = signal<Project[]>([])
+const permits = signal<Project[]>([])
+export const loadState = signal<'loading' | 'ready' | 'error'>('loading')
+export const permitState = signal<'idle' | 'loading' | 'ready' | 'error'>('idle')
+export const generatedAt = signal('')
+
+const DEFAULT_ON: Category[] = ['development', 'transportation', 'parks', 'schools', 'closures']
+const linked = (() => { try { return fromParams(new URL(location.href).searchParams) } catch { return { filter: EMPTY, categories: undefined } } })()
+export const enabled = signal<ReadonlySet<Category>>(new Set(linked.categories ?? DEFAULT_ON))
+export const filter = signal<Filter>({ ...linked.filter, bbox: undefined, near: undefined })
+export const tableOpen = signal(new URL(location.href).searchParams.has('table'))
+export const filtersOpen = signal(false)
+/** Bumped to ask the map to frame every matching project. */
+export const frameResults = signal(0)
+export const setFilter = (patch: Partial<Filter>): void => { filter.value = { ...filter.value, ...patch } }
+export const clearFilter = (): void => { filter.value = EMPTY }
+export const selectedId = signal<string | null>(null)
+export const place = signal<Place | null>(null)
+export const radius = signal(0.5)
+export const viewBounds = signal<Bounds | null>(null)
+export const zoom = signal(11)
+const asked = new URL(location.href).searchParams
+const DEFAULT_LAYERS = 'streets'
+export const imagery = signal<number | null>([2004, 2013, 2019, 2022, 2026].find((y) => String(y) === asked.get('photo')) ?? null)
+/** Reference layers switched on, apart from the projects themselves. */
+export const layers = signal<ReadonlySet<LayerId>>(new Set((asked.get('layers') ?? DEFAULT_LAYERS).split(',').filter((l): l is LayerId => (LAYERS as readonly string[]).includes(l))))
+const REMEMBER = 'layers-open'
+/** Open on a first visit to a laptop; after that, however this person left it. Storage can be blocked, so it is optional. */
+export const layersOpen = signal((() => {
+  if (matchMedia('(max-width: 800px)').matches) return false
+  try { return localStorage.getItem(REMEMBER) !== 'no' } catch { return true }
+})())
+export function showLayers(open: boolean): void {
+  layersOpen.value = open
+  try { localStorage.setItem(REMEMBER, open ? 'yes' : 'no') } catch { /* private window */ }
+}
+export function toggleLayer(id: LayerId): void {
+  const next = new Set(layers.value)
+  if (!next.delete(id)) next.add(id)
+  layers.value = next
+}
+export const sheet = signal<SheetSnap>('half')
+
+export const all = computed(() => [...core.value, ...permits.value])
+const byId = computed(() => new Map(all.value.map((p) => [p.id, p])))
+/** Projects in the ticked categories, before other filters. Filter counts are drawn from these. */
+export const candidates = computed(() => all.value.filter((p) => enabled.value.has(p.category)))
+export const visible = computed(() => candidates.value.filter(matcher(filter.value)))
+export const selected = computed(() => (selectedId.value ? byId.value.get(selectedId.value) : undefined))
+export const counts = computed(() => {
+  const n: Partial<Record<Category, number>> = {}
+  for (const p of all.value) n[p.category] = (n[p.category] ?? 0) + 1
+  return n
+})
+
+const significance = (a: Project, b: Project) => (b.budget ?? 0) - (a.budget ?? 0) || (b.start ?? '').localeCompare(a.start ?? '')
+
+export const inView = computed(() => {
+  const box = viewBounds.value
+  // Until the map is up (or if it can't start, e.g. no WebGL) the list still works, city-wide.
+  const [[w, s], [e, n]] = box ?? [[-180, -90], [180, 90]]
+  return visible.value.filter(({ point: [x, y], category }) => category !== 'cameras' && x >= w && x <= e && y >= s && y <= n).sort(significance)
+})
+
+export const nearby = computed(() => {
+  const here = place.value
+  if (!here) return []
+  return visible.value.filter((p) => p.category !== 'cameras')
+    .map((p) => ({ p, miles: milesBetween(here.point, p.point) }))
+    .filter((x) => x.miles <= radius.value).sort((a, b) => a.miles - b.miles)
+})
+
+export async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(url, { signal })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return res.json() as Promise<T>
+}
+
+export async function loadProjects(): Promise<void> {
+  try {
+    const snap = await fetchJson<Snapshot>('/api/projects')
+    batch(() => { core.value = snap.projects; generatedAt.value = snap.generatedAt; loadState.value = 'ready' })
+  } catch { if (!core.value.length) loadState.value = 'error' }
+}
+
+export async function loadPermits(): Promise<void> {
+  if (permitState.value === 'loading' || permitState.value === 'ready') return
+  permitState.value = 'loading'
+  try {
+    permits.value = (await fetchJson<Snapshot>('/api/permits')).projects
+    permitState.value = 'ready'
+  } catch { permitState.value = 'error' }
+}
+
+export function toggle(c: Category): void {
+  const next = new Set(enabled.value)
+  if (!next.delete(c)) next.add(c)
+  enabled.value = next
+  if (c === 'permits' && next.has(c)) void loadPermits()
+}
+
+export function select(id: string | null): void {
+  batch(() => {
+    selectedId.value = id
+    if (id) {
+      const p = byId.value.get(id)
+      if (p && !enabled.value.has(p.category)) toggle(p.category)
+      if (sheet.value === 'peek') sheet.value = 'half'
+    }
+  })
+}
+
+/** Keep the address bar in step, so any view can be shared or bookmarked. */
+effect(() => {
+  const q = toParams(filter.value, enabled.value)
+  if (q.get('show') === DEFAULT_ON.join(',')) q.delete('show')
+  if (selectedId.value) q.set('project', selectedId.value)
+  if (tableOpen.value) q.set('table', '1')
+  const on = LAYERS.filter((l) => layers.value.has(l)).join(',')
+  if (on !== DEFAULT_LAYERS) q.set('layers', on)
+  if (imagery.value) q.set('photo', String(imagery.value))
+  const next = q.size ? `?${q}` : location.pathname
+  // Read the link's own project before the first write would drop it.
+  queueMicrotask(() => history.replaceState(null, '', next))
+})
+
+export function closePlace(): void { place.value = null }
+
+/** Show an address, lot or clicked spot, then fill in the lot outline when it arrives. */
+export async function showPlace(at: { label?: string; point: LngLat; taxlot?: string }): Promise<void> {
+  const next: Place = { label: at.label ?? 'This spot', point: at.point, taxlot: at.taxlot, parcelState: 'loading' }
+  batch(() => { select(null); place.value = next; if (sheet.value === 'peek') sheet.value = 'half' })
+  const query = at.taxlot ? `taxlot=${encodeURIComponent(at.taxlot)}` : `lng=${at.point[0]}&lat=${at.point[1]}`
+  const parcel = await fetchJson<Parcel>(`/api/parcel?${query}`).catch(() => undefined)
+  if (place.value !== next) return
+  place.value = { ...next, label: at.label ?? (parcel ? `Tax lot ${parcel.taxlot}` : next.label), taxlot: parcel?.taxlot ?? at.taxlot, parcel, parcelState: parcel ? 'ready' : 'none' }
+}
+
+export const runSearch = (q: string, signal: AbortSignal): Promise<SearchHit[]> => fetchJson(`/api/search?q=${encodeURIComponent(q)}`, signal)
+
+export async function chooseHit(hit: SearchHit): Promise<void> {
+  if (hit.type !== 'project') { if (hit.point) await showPlace({ label: hit.label, point: hit.point, taxlot: hit.taxlot }); return }
+  if (!hit.projectId) return
+  if (!byId.value.has(hit.projectId)) await loadPermits()
+  place.value = null
+  select(hit.projectId)
+}

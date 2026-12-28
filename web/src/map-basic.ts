@@ -1,0 +1,192 @@
+import { batch, effect } from '@preact/signals'
+import type { FeatureCollection } from 'geojson'
+import * as L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import { anchor, bounds, vertices } from '../../shared/geo.ts'
+import type { LngLat, Project } from '../../shared/types.ts'
+import { CATEGORY } from './categories.ts'
+import { radiusLabel } from './format.ts'
+import { BUFFER_COLOR, labelPoints, layerData, LAYER_STYLE, LOT_ZOOM, plainMap, zoomToLots } from './layers.ts'
+import { circleAround, CITY_VIEW, IMAGERY, isMobile, padding, tableCover, TILES } from './map.ts'
+import * as S from './state.ts'
+
+const flip = ([lng, lat]: LngLat): L.LatLngTuple => [lat, lng]
+const box = (b: [LngLat, LngLat]): L.LatLngBoundsExpression => [flip(b[0]), flip(b[1])]
+
+/** The same map without WebGL, for browsers with graphics acceleration turned off. */
+export function createBasicMap(container: HTMLElement): () => void {
+  const map = L.map(container, { preferCanvas: true, minZoom: 9, maxZoom: 20, zoomControl: false })
+  L.control.zoom({ position: 'topright' }).addTo(map)
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 20, className: 'soft-tiles', attribution: '© OpenStreetMap contributors' }).addTo(map)
+  // Reference layers sit under the projects; their names sit on top and ignore the mouse.
+  map.createPane('areas').style.zIndex = '350'
+  map.createPane('names').style.cssText += 'z-index:450;pointer-events:none'
+  const areas = L.canvas({ pane: 'areas' })
+  plainMap.value = true
+  const projects = L.layerGroup().addTo(map), overlay = L.layerGroup().addTo(map)
+  let air: L.TileLayer | undefined, started = false
+
+  const fit = (b: [LngLat, LngLat], maxZoom = 20) => {
+    const p = padding()
+    const moving = started && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    map[moving ? 'flyToBounds' : 'fitBounds'](box(b), { paddingTopLeft: [p.left, p.top], paddingBottomRight: [p.right, p.bottom], maxZoom, ...(moving ? { duration: 0.75, easeLinearity: 0.2 } : { animate: false }) })
+  }
+  const report = () => {
+    const b = map.getBounds()
+    const south = isMobile() && S.sheet.peek() !== 'peek' ? map.containerPointToLatLng([0, innerHeight * 0.5]).lat
+      : tableCover() ? map.containerPointToLatLng([0, innerHeight - tableCover()]).lat : b.getSouth()
+    // Leaflet counts zoom one step higher than MapLibre.
+    batch(() => { S.zoom.value = map.getZoom() - 1; S.viewBounds.value = [[b.getWest(), south], [b.getEast(), b.getNorth()]] })
+  }
+  const click = (id: string) => (e: L.LeafletMouseEvent) => { L.DomEvent.stopPropagation(e); S.select(id) }
+
+  /** Markers stay put between updates; only what changed is added, removed or restyled. */
+  const drawn = new Map<string, { p: Project; dot: L.CircleMarker; shape?: L.GeoJSON }>()
+  const style = (id: string, chosen: boolean) => {
+    const d = drawn.get(id)
+    if (!d) return
+    const { category, budget } = d.p
+    const radius = category === 'permits' ? 3.5 : category === 'development' ? 5 + 7 * Math.min(1, Math.sqrt((budget ?? 0) / 3e7)) : 9
+    d.dot.setStyle({ weight: chosen ? 4 : 1.5 }).setRadius(chosen ? 14 : radius)
+    d.shape?.setStyle({ weight: chosen ? 7 : 4, fillOpacity: chosen ? 0.35 : 0.12 })
+    if (chosen) { d.shape?.bringToFront(); d.dot.bringToFront() }
+  }
+  const add = (p: Project) => {
+    const color = CATEGORY[p.category].color
+    const shape = p.shape && L.geoJSON(p.shape, { style: { color, opacity: 0.75 }, pointToLayer: (_, at) => L.circleMarker(at, { radius: 5, color }) }).on('click', click(p.id)).addTo(projects)
+    const dot = L.circleMarker(flip(p.point), { fillColor: color, fillOpacity: 0.9, color: '#fff' })
+      .bindTooltip(() => { const el = document.createElement('span'); el.textContent = p.title; return el }).on('click', click(p.id)).addTo(projects)
+    drawn.set(p.id, { p, dot, shape })
+    style(p.id, false)
+  }
+
+  /** A coloured line on a wider contrasting one, readable on the map and on photos. */
+  const outline = (shape: Parameters<typeof L.geoJSON>[0], color: string, weight: number, edge: string, edgeWeight: number, fill = 0) => [
+    L.geoJSON(shape, { interactive: false, pane: 'areas', style: { renderer: areas, color: edge, weight: edgeWeight, opacity: 1, fill: false } }),
+    L.geoJSON(shape, { interactive: false, pane: 'areas', style: { renderer: areas, color, weight, opacity: 1, fill: fill > 0, fillColor: color, fillOpacity: fill } }),
+  ]
+  const label = (at: L.LatLngTuple, text: string, kind: string, turn = 0) => {
+    const el = document.createElement('span')
+    el.textContent = text
+    if (turn) el.style.rotate = `${turn}deg`
+    return L.marker(at, { interactive: false, keyboard: false, pane: 'names', icon: L.divIcon({ className: `map-name ${kind}`, html: el, iconSize: [0, 0] }) })
+  }
+  const groups = { streets: L.layerGroup().addTo(map), lots: L.layerGroup().addTo(map), districts: L.layerGroup().addTo(map), zoning: L.layerGroup().addTo(map) }
+
+  /** Tax lot numbers that fit inside their lots, for what's on screen. */
+  const nameLots = (lots: FeatureCollection) => {
+    if (map.getZoom() < 17) return
+    const screen = map.getBounds()
+    for (const { geometry, properties } of lots.features) {
+      const [sw, ne] = bounds(vertices(geometry))!
+      if (!screen.intersects(box([sw, ne]))) continue
+      const a = map.latLngToContainerPoint(flip(sw)), b = map.latLngToContainerPoint(flip(ne)), at = anchor(geometry)
+      if (!at || !properties || b.x - a.x < 34 || a.y - b.y < 14) continue
+      label(flip(at), b.x - a.x > 66 && a.y - b.y > 30 ? `${properties.map}\n${properties.num}` : properties.num, 'lot-no').addTo(groups.lots)
+    }
+  }
+  /** Over photos the basemap's names are hidden, so write our own along each street. */
+  const nameStreets = (streets: FeatureCollection) => {
+    const screen = map.getBounds(), taken: { mid: L.Point; name: string }[] = []
+    for (const main of [true, false]) {
+      for (const { geometry, properties } of streets.features) {
+        if (geometry.type !== 'MultiLineString' || properties?.main !== main || (!main && map.getZoom() < 16)) continue
+        const name = String(properties.name)
+        const pts = geometry.coordinates[0]! as LngLat[], i = Math.floor(pts.length / 2)
+        const from = map.latLngToContainerPoint(flip(pts[i - 1]!)), to = map.latLngToContainerPoint(flip(pts[i]!)), mid = from.add(to).divideBy(2)
+        const at = map.containerPointToLatLng(mid)
+        if (!screen.contains(at) || taken.some((t) => t.mid.distanceTo(mid) < (t.name === name ? 280 : 80))) continue
+        taken.push({ mid, name })
+        let turn = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI
+        if (turn > 90) turn -= 180; else if (turn < -90) turn += 180
+        label([at.lat, at.lng], name, 'street', turn).addTo(groups.streets)
+      }
+    }
+  }
+
+  fit(CITY_VIEW)
+  started = true
+  map.on('moveend', report)
+  map.on('click', (e) => { if (map.getZoom() >= 14) void S.showPlace({ point: [e.latlng.lng, e.latlng.lat] }) })
+
+  let lastPlace = '', lastChosen: string | undefined
+  const disposers = [
+    effect(() => {
+      const next = new Map(S.visible.value.map((p) => [p.id, p]))
+      const chosen = S.selected.peek()
+      if (chosen) next.set(chosen.id, chosen)
+      for (const [id, d] of drawn) if (next.get(id) !== d.p) { d.dot.remove(); d.shape?.remove(); drawn.delete(id) }
+      for (const [id, p] of next) if (!drawn.has(id)) add(p)
+      if (chosen) style(chosen.id, true)
+    }),
+    effect(() => {
+      const id = S.selected.value?.id
+      if (lastChosen && lastChosen !== id) style(lastChosen, false)
+      if (id) { if (!drawn.has(id)) add(S.selected.value!); style(id, true) }
+      lastChosen = id
+    }),
+    effect(() => {
+      const p = S.selected.value
+      if (p) fit(bounds(p.shape ? vertices(p.shape) : [p.point])!, p.shape ? 16 : Math.max(15, map.getZoom()))
+    }),
+    effect(() => {
+      const here = S.place.value, ring = here && circleAround(here.point, S.radius.value)
+      overlay.clearLayers()
+      if (ring) {
+        outline(ring, BUFFER_COLOR, 5, '#fff', 9, 0.26).forEach((l) => l.addTo(overlay))
+        label(flip(vertices(ring.geometry)[16]!), radiusLabel(S.radius.value), 'buffer').addTo(overlay)
+      }
+      if (here?.parcel) outline(here.parcel.shape, LAYER_STYLE.lots.color, 4, '#fff', 7, 0.4).forEach((l) => l.addTo(overlay))
+      const key = here ? `${here.point.join()}|${S.radius.value}` : ''
+      if (ring && key !== lastPlace) fit(bounds(vertices(ring.geometry))!)
+      lastPlace = key
+    }),
+    effect(() => {
+      groups.zoning.clearLayers()
+      if (!S.layers.value.has('zoning')) return
+      const data = layerData.zoning.value
+      L.geoJSON(data, { interactive: false, pane: 'areas', style: (f) => ({ renderer: areas, color: '#fff', weight: 1.5, fillColor: String(f?.properties?.color), fillOpacity: 0.42 }) }).addTo(groups.zoning).bringToBack()
+      if (S.zoom.value >= 13) for (const f of labelPoints(data).features) if (f.geometry.type === 'Point') label(flip(f.geometry.coordinates as LngLat), String(f.properties?.zone), 'zone').addTo(groups.zoning)
+    }),
+    effect(() => {
+      groups.districts.clearLayers()
+      if (!S.layers.value.has('districts')) return
+      const data = layerData.districts.value
+      outline(data, LAYER_STYLE.districts.color, 3.5, '#17130a', 7).forEach((l) => l.addTo(groups.districts))
+      for (const f of labelPoints(data).features) if (f.geometry.type === 'Point') label(flip(f.geometry.coordinates as LngLat), String(f.properties?.name), 'district').addTo(groups.districts)
+    }),
+    effect(() => {
+      S.viewBounds.value
+      groups.lots.clearLayers()
+      if (!S.layers.value.has('lots') || S.zoom.value < LOT_ZOOM) return
+      const data = layerData.lots.value
+      L.geoJSON(data, { interactive: false, pane: 'areas', style: { renderer: areas, color: LAYER_STYLE.lots.color, weight: S.zoom.value > 16 ? 2.5 : 1.2, fill: false } }).addTo(groups.lots)
+      nameLots(data)
+    }),
+    effect(() => {
+      S.viewBounds.value
+      groups.streets.clearLayers()
+      if (S.layers.value.has('streets') && S.imagery.value !== null) nameStreets(layerData.streets.value)
+    }),
+    effect(() => { if (zoomToLots.value) map.flyTo(map.getCenter(), 18, { duration: 0.8 }) }),
+    effect(() => {
+      const photo = IMAGERY.find((i) => i.year === S.imagery.value)
+      const old = air
+      air = undefined
+      if (!photo) { old?.remove(); return }
+      air = L.tileLayer(`${TILES}/${photo.service}/MapServer/tile/{z}/{y}/{x}`, { minZoom: photo.minzoom, maxZoom: 20, attribution: 'Aerial photos: City of Bend' }).addTo(map)
+      // Keep the previous year underneath until this one has loaded, so there is no flash.
+      if (old) { air.once('load', () => old.remove()); setTimeout(() => old.remove(), 4000) }
+      if (map.getZoom() < 14) map.flyTo(map.getCenter(), 15, { duration: 0.8 })
+    }),
+    effect(() => {
+      if (!S.frameResults.value) return
+      const b = bounds(S.visible.peek().map((p) => p.point))
+      if (b) fit(b, 16)
+    }),
+    effect(() => { S.sheet.value; S.tableOpen.value; report() }),
+  ]
+  const observer = new ResizeObserver(() => map.invalidateSize())
+  observer.observe(container)
+  return () => { disposers.forEach((d) => d()); observer.disconnect(); map.remove() }
+}

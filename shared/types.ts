@@ -1,0 +1,87 @@
+import type { Geometry } from 'geojson'
+
+/** The four things the request asked for come first; the rest are extras. */
+export const CATEGORIES = [
+  'development', 'transportation', 'parks', 'schools',
+  'closures', 'utilities', 'permits', 'cameras',
+] as const
+export type Category = (typeof CATEGORIES)[number]
+
+export type LngLat = [number, number]
+
+export interface Link { label: string; url: string }
+
+/** One government filing attached to a project (planning application or building permit). */
+export interface Filing {
+  number: string
+  type: string
+  status: string
+  filed?: string
+  url: string
+}
+
+export interface Project {
+  id: string
+  category: Category
+  title: string
+  /** Short plain-language type, e.g. "Road project" or "New commercial building". */
+  kind: string
+  summary?: string
+  /** What this type of application means, for people who don't speak planning. */
+  explainer?: string
+  address?: string
+  taxlots?: string[]
+  /** City neighborhood district; absent outside the city. */
+  district?: string
+  point: LngLat
+  shape?: Geometry
+  /** The owning agency's own stage names, and how far along this one is. */
+  steps?: string[]
+  step?: number
+  /** The agency's status wording, verbatim or lightly cleaned. */
+  status?: string
+  start?: string
+  finish?: string
+  budget?: number
+  units?: number
+  sqft?: number
+  percentComplete?: number
+  image?: string
+  contact?: { name?: string; phone?: string; email?: string }
+  filings?: Filing[]
+  /** The first link is the primary "more information" link. */
+  links: Link[]
+  agency: string
+  updated?: string
+}
+
+export interface Snapshot { generatedAt: string; projects: Project[] }
+
+export interface SearchHit {
+  type: 'address' | 'taxlot' | 'project'
+  label: string
+  detail?: string
+  point?: LngLat
+  taxlot?: string
+  projectId?: string
+}
+
+export interface Parcel {
+  taxlot: string
+  shape: Geometry
+  acres?: number
+  zoning?: string
+  zoningLabel?: string
+  subdivision?: string
+  dialUrl: string
+}
+
+export interface SourceStatus {
+  id: string
+  label: string
+  url: string
+  rows: number
+  fetchedAt: string | null
+  origin: 'live' | 'cache' | 'seed' | 'none'
+  error: string | null
+}

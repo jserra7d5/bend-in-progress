@@ -1,0 +1,46 @@
+{
+  "name": "bend-in-progress",
+  "private": true,
+  "version": "0.1.0",
+  "repository": { "type": "git", "url": "git+https://github.com/jserra7d5/bend-in-progress.git" },
+  "homepage": "https://bend-in-progress.vercel.app",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "trap 'kill 0' EXIT; node --watch server/index.ts & vite",
+    "build": "vite build",
+    "build:vercel": "npm run check && npm run seed && vite build && node scripts/vercel-output.ts",
+    "start": "NODE_ENV=production node server/index.ts",
+    "demo": "npm run build && npm start",
+    "seed": "node server/seed.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "preview": "node scripts/preview.ts",
+    "smoke": "node scripts/smoke.ts",
+    "share": "node scripts/share.ts",
+    "golive": "node scripts/golive.ts",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@fontsource-variable/hanken-grotesk": "^6.0.1",
+    "@hono/node-server": "^2.2.0",
+    "@preact/signals": "^2.12.0",
+    "@vercel/functions": "^4.0.8",
+    "hono": "^5.0.6",
+    "leaflet": "^1.9.4",
+    "maplibre-gl": "^6.23.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/geojson": "^7946.0.16",
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^26.6.12",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

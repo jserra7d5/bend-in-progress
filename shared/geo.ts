@@ -1,0 +1,83 @@
+import type { Geometry, Position } from 'geojson'
+import type { LngLat } from './types.ts'
+
+const RAD = Math.PI / 180
+const EARTH_MILES = 3958.8
+
+export function milesBetween([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): number {
+  const h = Math.sin(((lat2 - lat1) * RAD) / 2) ** 2
+    + Math.cos(lat1 * RAD) * Math.cos(lat2 * RAD) * Math.sin(((lng2 - lng1) * RAD) / 2) ** 2
+  return 2 * EARTH_MILES * Math.asin(Math.sqrt(h))
+}
+
+/** Every vertex of a geometry, flattened. */
+export function vertices(g: Geometry): LngLat[] {
+  if (g.type === 'GeometryCollection') return g.geometries.flatMap(vertices)
+  const depth = { Point: 0, MultiPoint: 1, LineString: 1, MultiLineString: 2, Polygon: 2, MultiPolygon: 3 }[g.type]
+  return (depth === 0 ? [g.coordinates] : (g.coordinates as Position[]).flat(depth - 1)) as LngLat[]
+}
+
+export function bounds(points: LngLat[]): [LngLat, LngLat] | undefined {
+  if (!points.length) return undefined
+  let [w, s] = points[0]!, [e, n] = points[0]!
+  for (const [x, y] of points) {
+    w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y)
+  }
+  return [[w, s], [e, n]]
+}
+
+/** A point that sits on the shape: the vertex nearest the middle for lines, the ring average for areas. */
+export function anchor(g: Geometry): LngLat | undefined {
+  const pts = vertices(g)
+  const box = bounds(pts)
+  if (!box) return undefined
+  const mid: LngLat = [(box[0][0] + box[1][0]) / 2, (box[0][1] + box[1][1]) / 2]
+  if ((g.type === 'MultiPolygon' || g.type === 'Polygon') && inPolygon(mid, g)) return mid
+  return pts.reduce((best, p) => (milesBetween(p, mid) < milesBetween(best, mid) ? p : best))
+}
+
+export function inPolygon(p: LngLat, g: Geometry): boolean {
+  if (g.type === 'Polygon') return inRings(p, g.coordinates as LngLat[][])
+  if (g.type === 'MultiPolygon') return g.coordinates.some((rings) => inRings(p, rings as LngLat[][]))
+  return false
+}
+
+function inRings([x, y]: LngLat, rings: LngLat[][]): boolean {
+  let inside = false
+  for (const ring of rings) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i]!, [xj, yj] = ring[j]!
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+    }
+  }
+  return inside
+}
+
+/** Distance to the nearest edge of an area; 0 when the point is inside it. */
+export function milesToShape(p: LngLat, g: Geometry): number {
+  if (inPolygon(p, g)) return 0
+  // Flat math in miles around the point is accurate to well under a foot at city scale.
+  const ky = EARTH_MILES * RAD, kx = ky * Math.cos(p[1] * RAD)
+  const rings = (g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? g.coordinates.flat() : []) as LngLat[][]
+  let best = Infinity
+  for (const ring of rings) {
+    for (let i = 1; i < ring.length; i++) {
+      const ax = (ring[i - 1]![0] - p[0]) * kx, ay = (ring[i - 1]![1] - p[1]) * ky
+      const dx = (ring[i]![0] - p[0]) * kx - ax, dy = (ring[i]![1] - p[1]) * ky - ay
+      const t = Math.min(1, Math.max(0, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)))
+      best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy))
+    }
+  }
+  return best
+}
+
+const GRID = 2 ** 14
+const column = (lng: number) => Math.floor(((lng + 180) / 360) * GRID)
+const row = (lat: number) => Math.floor(((1 - Math.asinh(Math.tan(lat * RAD)) / Math.PI) / 2) * GRID)
+
+/** Zoom-14 map tiles touched by a box, as "x/y". Tax lots are loaded in these pieces. */
+export function gridCells([[w, s], [e, n]]: [LngLat, LngLat]): string[] {
+  const out: string[] = []
+  for (let x = column(w); x <= column(e); x++) for (let y = row(n); y <= row(s); y++) out.push(`${x}/${y}`)
+  return out
+}

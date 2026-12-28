@@ -1,0 +1,19 @@
+# Redeploy daily so the bundled data stays fresh. Does nothing until the VERCEL_DEPLOY_HOOK secret is set.
+name: refresh
+on:
+  schedule: [{ cron: '17 12 * * *' }]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  redeploy:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { HOOK: '${{ secrets.VERCEL_DEPLOY_HOOK }}' }
+        run: if [ -n "$HOOK" ]; then curl -fsS -X POST "$HOOK"; else echo "VERCEL_DEPLOY_HOOK is not set"; fi
+      # A source that keeps failing leaves old data behind quietly. Fail here so GitHub emails the owner.
+      - name: look for stale sources
+        if: always()
+        run: |
+          curl -fsS https://bend-in-progress.vercel.app/api/sources > sources.json
+          jq -r --argjson old "$(( $(date +%s) - 3*86400 ))" '.[] | select(.rows == 0 or .fetchedAt == null or ((.fetchedAt | sub("\\.[0-9]+Z$"; "Z") | fromdate) < $old)) | "\(.id): \(.rows) rows, last fetched \(.fetchedAt)"' sources.json > stale.txt
+          cat stale.txt; test ! -s stale.txt

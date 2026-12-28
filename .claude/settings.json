@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Edit", "WebSearch",
+      "Bash(npm run *)", "Bash(npm test *)", "Bash(npm ci)", "Bash(npx vitest *)", "Bash(npx tsc *)", "Bash(npx vite build)", "Bash(npx playwright install chromium)",
+      "Bash(git status *)", "Bash(git diff *)", "Bash(git log *)", "Bash(git show *)", "Bash(git add *)", "Bash(git commit *)", "Bash(git fetch *)", "Bash(git merge *)", "Bash(git revert *)", "Bash(git restore *)", "Bash(git stash *)", "Bash(git switch *)",
+      "Bash(gh run list *)", "Bash(gh run view *)",
+      "Bash(curl -s http://localhost:*)", "Bash(open http://localhost:*)", "Bash(open https://bend-in-progress.vercel.app*)"
+    ],
+    "deny": [
+      "Bash(git push --force *)", "Bash(git push -f *)", "Bash(git reset --hard *)", "Bash(git clean *)",
+      "Bash(gh repo delete *)", "Bash(gh repo edit *)", "Bash(gh secret *)",
+      "Read(~/.config/vercel/**)", "Read(~/.ssh/**)", "Read(~/.config/gh/**)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [{ "matcher": "startup|resume", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/start.mjs\"", "timeout": 400 }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/check.mjs\"", "timeout": 120 }] }]
+  }
+}
