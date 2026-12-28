@@ -10,7 +10,7 @@ Choices that would be easy to undo by accident, and why they were made. Newest a
 - **City and parks photos were removed** because their reuse terms are unknown.
 - **Search engines are asked to stay away** (`noindex`) until the city confirms reuse of its data and aerial photos.
 - **Pins react only where they are drawn.** They used to catch the mouse in a larger square.
-- **The buffer is measured from the address or clicked point**, not the lot's edge. An official notice list may need the lot line.
+- **The search radius is measured from the address or clicked point**, not the lot's edge. An official notice list may need the lot line.
 - **The repository is public** because Vercel's free plan only lets several people publish from a public one.
 - **Previews are public and expire after about a month**, which is Vercel's default. They need no login, so they can be shared to try out.
 - **Homes and acres in master plans are copied by hand** into `server/plan-figures.ts`, with a link to each document. They came from summaries, because those sites refuse automated visits, and the page says so until someone checks them. The city's map data has only outlines and names. A figure we couldn't find reads "Not listed", never zero or a guess.
@@ -23,4 +23,5 @@ Choices that would be easy to undo by accident, and why they were made. Newest a
 - **City data names the major streets until zoom 13.** The basemap has almost none that far out.
 - **The map can't be turned or tilted.** The compass button was removed on request, and without it a turned map has no obvious way back.
 - **Names wait for room.** A neighborhood's name shows once it fits inside its outline, and a master plan's only from zoom 15. Both used to cover the map at the opening view.
-- **The disclaimer and the map credits share one "i" button**, open on arrival so everyone sees it once. OpenStreetMap requires its credit, so don't drop it. It also says the site is unofficial, because the project panel that says so starts hidden.
+- **The "i" box holds the disclaimer, the "unofficial" note, and links to the sources and tips.** It is open on arrival so everyone sees it once, because the project panel that also says "unofficial" starts hidden.
+- **The small street map credit in the corner has to stay.** OpenStreetMap, OpenMapTiles and OpenFreeMap require it on the map itself. Everything else is listed under Sources.
