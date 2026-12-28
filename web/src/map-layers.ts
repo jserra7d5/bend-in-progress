@@ -1,7 +1,7 @@
 import { effect } from '@preact/signals'
 import type * as maplibregl from 'maplibre-gl'
 import { AREA_LAYERS } from '../../shared/layers.ts'
-import { AREA_DRAW, areaNames, BUFFER_COLOR, labelPoints, layerData, LAYER_STYLE, LOT_NUMBER_ZOOM, LOT_ZOOM, mainStreets, NOTHING, openArea, planNames, zoomToLots } from './layers.ts'
+import { AREA_DRAW, areaNames, BUFFER_COLOR, districtNames, labelPoints, layerData, LAYER_STYLE, LOT_NUMBER_ZOOM, LOT_ZOOM, mainStreets, NOTHING, openArea, PLAN_NAME_ZOOM, planNames, zoomToLots } from './layers.ts'
 import * as S from './state.ts'
 
 type Paint<T extends maplibregl.LayerSpecification['type']> = Extract<maplibregl.LayerSpecification, { type: T }>['paint']
@@ -75,7 +75,7 @@ export function addReferenceLayers(map: maplibregl.Map, firstLabel: string | und
   })
   map.addLayer({
     id: 'districts-names', type: 'symbol', source: 'district-names', maxzoom: 17,
-    layout: { 'text-field': ['get', 'name'], 'text-font': BOLD, 'text-size': byZoom(10, 12, 14, 20), 'text-max-width': 7, 'text-allow-overlap': ['step', ['zoom'], false, 10, true] },
+    layout: { 'text-field': ['get', 'name'], 'text-font': BOLD, 'text-size': byZoom(10, 12, 14, 20), 'text-max-width': 7, 'text-allow-overlap': true },
     paint: { 'text-color': '#17130a', 'text-halo-color': LAYER_STYLE.districts.color, 'text-halo-width': 2.5 },
   })
 
@@ -87,7 +87,7 @@ export function addReferenceLayers(map: maplibregl.Map, firstLabel: string | und
     paint: { 'text-color': ['get', 'ink'], 'text-halo-color': '#fff', 'text-halo-width': 2.5 },
   })
   map.addLayer({
-    id: 'plan-names', type: 'symbol', source: 'plan-names', layout: { ...areaText, 'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': 1.1 },
+    id: 'plan-names', type: 'symbol', source: 'plan-names', minzoom: PLAN_NAME_ZOOM, layout: { ...areaText, 'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': 1.1 },
     paint: { 'text-color': '#3a17b8', 'text-halo-color': '#fff', 'text-halo-width': 2.5 },
   })
 
@@ -97,7 +97,8 @@ export function addReferenceLayers(map: maplibregl.Map, firstLabel: string | und
   const stops = [
     effect(() => { src('lots').setData(layerData.lots.value) }),
     effect(() => { src('zoning').setData(layerData.zoning.value); src('zoning-names').setData(labelPoints(layerData.zoning.value)) }),
-    effect(() => { src('districts').setData(layerData.districts.value); src('district-names').setData(labelPoints(layerData.districts.value)) }),
+    effect(() => { src('districts').setData(layerData.districts.value) }),
+    effect(() => { src('district-names').setData(districtNames.value) }),
     ...AREA_LAYERS.map((id) => effect(() => { src(id).setData(layerData[id].value) })),
     effect(() => { src('main-streets').setData(mainStreets.value) }),
     effect(() => { src('area-names').setData(areaNames.value) }),

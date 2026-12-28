@@ -92,9 +92,9 @@ function createMap(container: HTMLElement): () => void {
     container, style: 'https://tiles.openfreemap.org/styles/positron', bounds: CITY_VIEW,
     dragRotate: false, touchPitch: false,
     fitBoundsOptions: { padding: isMobile() ? { top: 80, bottom: Math.round(innerHeight * 0.45), left: 0, right: 0 } : 20 },
-    maxBounds: [[-121.9, 43.6], [-120.8, 44.5]], minZoom: 9, maxZoom: 20, attributionControl: { compact: true },
+    maxBounds: [[-121.9, 43.6], [-120.8, 44.5]], minZoom: 9, maxZoom: 20, attributionControl: false,
   })
-  if (isMobile()) map.once('idle', () => container.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'))
+  // Credits are in the MapInfo panel, for both kinds of map.
   // North is always up: turning or tilting by accident is easy on a phone, and there is no button to undo it.
   map.touchZoomRotate.disableRotation()
   map.keyboard.disableRotation()
@@ -122,12 +122,10 @@ function createMap(container: HTMLElement): () => void {
     for (const id of ['shapes', 'dots', 'points', 'chosen']) map.addSource(id, { type: 'geojson', data: EMPTY })
 
     disposers.push(addReferenceLayers(map, firstLabel))
-    // Areas go under the UGB and city limits, whose lines they often share. Master plans get a bolder outline that reads on photos.
+    // Areas go under the UGB and city limits, whose lines they often share.
     const area = ['match', ['geometry-type'], ['Polygon', 'MultiPolygon'], true, false] as unknown as maplibregl.ExpressionSpecification
-    const forPlans = (plans: number, others: number) => ['match', ['get', 'category'], 'plans', plans, others] as unknown as maplibregl.ExpressionSpecification
     map.addLayer({ id: 'shape-fill', type: 'fill', source: 'shapes', filter: area, paint: { 'fill-color': colorByCategory, 'fill-opacity': emphasis('', 0.35, 0.14) } }, 'ugb-edge')
-    map.addLayer({ id: 'plan-edge', type: 'line', source: 'shapes', filter: ['==', ['get', 'category'], 'plans'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 5 } }, 'ugb-edge')
-    map.addLayer({ id: 'shape-edge', type: 'line', source: 'shapes', filter: area, layout: { 'line-join': 'round' }, paint: { 'line-color': colorByCategory, 'line-width': forPlans(2.5, 1.2), 'line-opacity': forPlans(1, 0.6) } }, 'ugb-edge')
+    map.addLayer({ id: 'shape-edge', type: 'line', source: 'shapes', filter: area, layout: { 'line-join': 'round' }, paint: { 'line-color': colorByCategory, 'line-width': 1.2, 'line-opacity': 0.6 } }, 'ugb-edge')
     map.addLayer({
       id: 'shape-line', type: 'line', source: 'shapes', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': colorByCategory, 'line-opacity': emphasis('', 1, 0.75), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 16, 8] },
@@ -312,7 +310,7 @@ function showImagery(map: maplibregl.Map, year: number | null, before: string | 
   if (chosen && !map.getLayer(`air-${chosen.year}`)) {
     map.addSource(`air-${chosen.year}`, {
       type: 'raster', tiles: [`${TILES}/${chosen.service}/MapServer/tile/{z}/{y}/{x}`], tileSize: 256,
-      minzoom: chosen.minzoom, maxzoom: chosen.maxzoom, bounds: [-121.45, 43.95, -121.15, 44.2], attribution: 'Aerial photos: City of Bend',
+      minzoom: chosen.minzoom, maxzoom: chosen.maxzoom, bounds: [-121.45, 43.95, -121.15, 44.2],
     })
     // Photos go under our own overlays, which start at the radius layer.
     map.addLayer({ id: `air-${chosen.year}`, type: 'raster', source: `air-${chosen.year}`, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 700 } } }, map.getLayer('zoning-fill') ? 'zoning-fill' : before)

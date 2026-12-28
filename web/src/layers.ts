@@ -1,7 +1,7 @@
 import { computed, effect, type Signal, signal } from '@preact/signals'
 import type { Feature, FeatureCollection } from 'geojson'
 import { districtAt } from '../../shared/filter.ts'
-import { anchor, gridCells, inPolygon, joinLines, milesBetween } from '../../shared/geo.ts'
+import { anchor, gridCells, inPolygon, joinLines, labelSpot, milesBetween } from '../../shared/geo.ts'
 import { AREA_LAYERS, type AreaLayerId, LAYERS, type LayerId } from '../../shared/layers.ts'
 import type { AreaInfo, LngLat } from '../../shared/types.ts'
 import { fetchJson, layers, place, selectedArea, viewBounds, visible, zoom } from './state.ts'
@@ -151,6 +151,26 @@ export const mainStreets = computed((): FeatureCollection => {
     { type: 'Feature', geometry: { type: 'LineString', coordinates }, properties: { name, rank: -coordinates.reduce((sum, p, i) => sum + (i ? milesBetween(coordinates[i - 1]!, p) : 0), 0) } }))) }
 })
 
+/** Roughly how wide and tall a name is once wrapped the way the maps wrap it, doubled so it sits comfortably inside and stays off the opening view. */
+function textSize(name: string): [width: number, height: number] {
+  const lines = name.split(' ').reduce<string[]>((all, word) => {
+    const last = all.at(-1)
+    return last && last.length + word.length < 12 ? [...all.slice(0, -1), `${last} ${word}`] : [...all, word]
+  }, [])
+  return [Math.max(...lines.map((l) => l.length)) * 22, lines.length * 46]
+}
+const districtSpots = computed(() => layerData.districts.value.features.flatMap((f) => {
+  const name = String(f.properties?.name), spot = labelSpot(f.geometry, ...textSize(name))
+  return spot ? [{ name, ...spot }] : []
+}))
+/** Neighborhood names, each only once its district is big enough on screen to hold it. */
+export const districtNames = computed((): FeatureCollection => ({
+  type: 'FeatureCollection',
+  features: districtSpots.value.filter((d) => zoom.value >= d.zoom).map((d) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: d.point }, properties: { name: d.name } })),
+}))
+
+/** Project names stay off the map until close in; master plans cover enough ground to need one then. */
+export const PLAN_NAME_ZOOM = 15
 /** Each master plan's name goes under its pin. */
 export const planNames = computed((): FeatureCollection => ({
   type: 'FeatureCollection',

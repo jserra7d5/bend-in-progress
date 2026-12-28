@@ -4,6 +4,7 @@ import { DataTable } from './components/DataTable.tsx'
 import { Detail } from './components/Detail.tsx'
 import { ActiveFilters, FilterDialog, Tools } from './components/Filters.tsx'
 import { Layers } from './components/Layers.tsx'
+import { MapInfo } from './components/MapInfo.tsx'
 import { MapLayers } from './components/MapLayers.tsx'
 import { Panel } from './components/Panel.tsx'
 import { PlaceView } from './components/PlaceView.tsx'
@@ -52,7 +53,7 @@ export function App() {
       <DataTable />
       <FilterDialog />
       <SourceDialog />
-      <Disclaimer class="map-notice" />
+      <MapInfo />
       <Panel>
         {p ? <Detail key={p.id} p={p} /> : openArea.value ? <AreaView feature={openArea.value.feature} /> : (
           <>

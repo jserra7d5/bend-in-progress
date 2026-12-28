@@ -4,8 +4,8 @@ import { ago } from '../format.ts'
 import { fetchJson, generatedAt, sourcesOpen } from '../state.ts'
 
 /** Shown wherever people read the map, with the way to the originals beside it. */
-export const Disclaimer = ({ class: name = '' }: { class?: string }) => (
-  <p class={`disclaimer ${name}`}>For general viewing only, not for legal or surveying use.{' '}
+export const Disclaimer = () => (
+  <p class="disclaimer">For general viewing only, not for legal or surveying use.{' '}
     <button type="button" class="linkish" onClick={() => { sourcesOpen.value = true }}>Sources and links</button></p>
 )
 

@@ -102,3 +102,34 @@ export function joinLines(lines: LngLat[][]): LngLat[][] {
     return [extend(extend([...l]).reverse())]
   })
 }
+
+/**
+ * Where a label of this size (screen pixels) best fits inside an area, and the map zoom from which it does.
+ * Only the label's middle row and column are measured, so its corners may poke out a little.
+ */
+export function labelSpot(g: Geometry, width: number, height: number): { point: LngLat; zoom: number } | undefined {
+  const box = bounds(vertices(g))
+  if (!box) return undefined
+  const [[w, s], [e, n]] = box, steps = 24, squash = Math.cos(((s + n) / 2) * RAD)
+  const edges = ((g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? g.coordinates.flat() : []) as LngLat[][])
+    .flatMap((ring) => ring.slice(1).map((b, i) => [ring[i]!, b] as const))
+  /** Distance from p to the nearest edge straight along one axis (0: east-west, 1: north-south). */
+  const clear = (p: LngLat, axis: 0 | 1) => {
+    const across = axis === 0 ? 1 : 0
+    let best = Infinity
+    for (const [a, b] of edges) {
+      if (a[across] > p[across] === b[across] > p[across]) continue
+      best = Math.min(best, Math.abs(a[axis] + ((p[across] - a[across]) * (b[axis] - a[axis])) / (b[across] - a[across]) - p[axis]))
+    }
+    return best
+  }
+  let point: LngLat | undefined, room = 0
+  for (let i = 1; i < steps; i++) for (let j = 1; j < steps; j++) {
+    const p: LngLat = [w + ((e - w) * i) / steps, s + ((n - s) * j) / steps]
+    if (!inPolygon(p, g)) continue
+    const fits = Math.min((2 * clear(p, 0)) / width, (2 * clear(p, 1)) / squash / height)
+    if (fits > room) { room = fits; point = p }
+  }
+  // The whole world is 512 pixels wide at zoom 0.
+  return point && { point, zoom: Math.log2(360 / 512 / room) }
+}

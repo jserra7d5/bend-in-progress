@@ -61,8 +61,10 @@ export const sheet = signal<SheetSnap>('half')
 export const listOut = signal(!matchMedia('(max-height: 500px)').matches)
 export const basemapOut = signal(true)
 export const sourcesOpen = signal(false)
-/** Clear the map on a phone. The buttons on the left edge bring each bar back. */
+export const infoOpen = signal(true)
+/** Clear the way when someone moves the map. On a phone, the buttons on the left edge bring each bar back. */
 export function tuckBars(): void {
+  infoOpen.value = false
   if (phone.peek()) batch(() => { listOut.value = false; basemapOut.value = false; layersOpen.value = false })
 }
 export const showList = () => { if (phone.value) layersOpen.value = false; listOut.value = true; if (sheet.value === 'peek') sheet.value = 'half' }

@@ -7,7 +7,7 @@ import { AREA_LAYERS } from '../../shared/layers.ts'
 import type { LngLat, Project } from '../../shared/types.ts'
 import { CATEGORY } from './categories.ts'
 import { radiusLabel } from './format.ts'
-import { AREA_DRAW, areaAt, areaNames, BUFFER_COLOR, labelPoints, layerData, LAYER_STYLE, LOT_ZOOM, lotsShown, openArea, plainMap, planNames, zoomToLots } from './layers.ts'
+import { AREA_DRAW, areaAt, areaNames, BUFFER_COLOR, districtNames, labelPoints, layerData, LAYER_STYLE, LOT_ZOOM, lotsShown, openArea, plainMap, PLAN_NAME_ZOOM, planNames, zoomToLots } from './layers.ts'
 import { circleAround, CITY_VIEW, IMAGERY, padding, tableCover, TILES } from './map.ts'
 import * as S from './state.ts'
 
@@ -16,11 +16,11 @@ const box = (b: [LngLat, LngLat]): L.LatLngBoundsExpression => [flip(b[0]), flip
 
 /** The same map without WebGL, for browsers with graphics acceleration turned off. */
 export function createBasicMap(container: HTMLElement): () => void {
-  const map = L.map(container, { preferCanvas: true, minZoom: 9, maxZoom: 20, zoomControl: false })
+  const map = L.map(container, { attributionControl: false, preferCanvas: true, minZoom: 9, maxZoom: 20, zoomControl: false })
   L.control.zoom({ position: 'topright' }).addTo(map)
   L.control.scale({ position: 'bottomleft', metric: false, maxWidth: 130 }).addTo(map)
   map.on('dragstart', S.tuckBars)
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 20, className: 'soft-tiles', attribution: '© OpenStreetMap contributors' }).addTo(map)
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 20, className: 'soft-tiles' }).addTo(map)
   // Reference layers sit under the projects; their names sit on top and ignore the mouse.
   map.createPane('areas').style.zIndex = '350'
   map.createPane('names').style.cssText += 'z-index:450;pointer-events:none'
@@ -74,7 +74,7 @@ export function createBasicMap(container: HTMLElement): () => void {
     if (turn) el.style.rotate = `${turn}deg`
     return L.marker(at, { interactive: false, keyboard: false, pane: 'names', icon: L.divIcon({ className: `map-name ${kind}`, html: el, iconSize: [0, 0] }) })
   }
-  const groups = { streets: L.layerGroup().addTo(map), lots: L.layerGroup().addTo(map), districts: L.layerGroup().addTo(map), zoning: L.layerGroup().addTo(map), areas: L.layerGroup().addTo(map), areaNames: L.layerGroup().addTo(map) }
+  const groups = { streets: L.layerGroup().addTo(map), lots: L.layerGroup().addTo(map), districts: L.layerGroup().addTo(map), zoning: L.layerGroup().addTo(map), areas: L.layerGroup().addTo(map), districtNames: L.layerGroup().addTo(map), areaNames: L.layerGroup().addTo(map) }
 
   /** Tax lot numbers that fit inside their lots, for what's on screen. */
   const nameLots = (lots: FeatureCollection) => {
@@ -167,8 +167,8 @@ export function createBasicMap(container: HTMLElement): () => void {
     effect(() => {
       groups.areaNames.clearLayers()
       S.viewBounds.value
-      const taken = S.layers.value.has('districts') ? labelPoints(layerData.districts.value).features.map((f) => map.latLngToContainerPoint(flip((f.geometry as Point).coordinates as LngLat))) : []
-      for (const f of [...areaNames.value.features, ...planNames.value.features]) {
+      const taken = S.layers.value.has('districts') ? districtNames.value.features.map((f) => map.latLngToContainerPoint(flip((f.geometry as Point).coordinates as LngLat))) : []
+      for (const f of [...areaNames.value.features, ...(S.zoom.value >= PLAN_NAME_ZOOM ? planNames.value.features : [])]) {
         if (f.geometry.type !== 'Point') continue
         const at = flip(f.geometry.coordinates as LngLat), spot = map.latLngToContainerPoint(at)
         if (taken.some((t) => Math.abs(t.x - spot.x) < 100 && Math.abs(t.y - spot.y) < 36)) continue
@@ -186,7 +186,11 @@ export function createBasicMap(container: HTMLElement): () => void {
       const data = layerData.districts.value
       outline(data, LAYER_STYLE.districts.color, 3.5, '#17130a', 7).reverse().forEach((l) => l.addTo(groups.districts).bringToBack())
       groups.zoning.eachLayer((l) => (l as L.GeoJSON).bringToBack())
-      for (const f of labelPoints(data).features) if (f.geometry.type === 'Point') label(flip(f.geometry.coordinates as LngLat), String(f.properties?.name), 'district').addTo(groups.districts)
+    }),
+    effect(() => {
+      groups.districtNames.clearLayers()
+      if (!S.layers.value.has('districts')) return
+      for (const f of districtNames.value.features) label(flip((f.geometry as Point).coordinates as LngLat), String(f.properties?.name), 'district').addTo(groups.districtNames)
     }),
     effect(() => {
       S.viewBounds.value
@@ -207,7 +211,7 @@ export function createBasicMap(container: HTMLElement): () => void {
       const old = air
       air = undefined
       if (!photo) { old?.remove(); return }
-      air = L.tileLayer(`${TILES}/${photo.service}/MapServer/tile/{z}/{y}/{x}`, { minZoom: photo.minzoom, maxZoom: 20, attribution: 'Aerial photos: City of Bend' }).addTo(map)
+      air = L.tileLayer(`${TILES}/${photo.service}/MapServer/tile/{z}/{y}/{x}`, { minZoom: photo.minzoom, maxZoom: 20 }).addTo(map)
       // Keep the previous year underneath until this one has loaded, so there is no flash.
       if (old) { air.once('load', () => old.remove()); setTimeout(() => old.remove(), 4000) }
       if (map.getZoom() < 14 && !S.framed()) map.flyTo(map.getCenter(), 15, { duration: 0.8 })
