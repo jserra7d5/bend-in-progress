@@ -14,7 +14,7 @@ const ALSO: (Link & { what: string })[] = [
   { label: 'OpenStreetMap', url: 'https://www.openstreetmap.org/copyright', what: 'Streets, water and parks on the base map, drawn by OpenFreeMap' },
   { label: 'City of Bend open data', url: 'https://data.bendoregon.gov/', what: 'Aerial photos, and everything else the city publishes' },
   { label: 'Deschutes County DIAL', url: 'https://dial.deschutes.org/', what: 'Official property records' },
-  { label: 'Bend Development Code', url: 'https://bend.municipal.codes/BDC', what: 'Zoning rules and adopted master plans. Homes and acres for each plan were copied by hand from city documents, linked on that plan' },
+  { label: 'Bend Development Code', url: 'https://bend.municipal.codes/BDC', what: 'Zoning rules and adopted master plans. Homes and acres for each plan were gathered by hand from summaries of city documents, linked on that plan' },
 ]
 
 export function SourceDialog() {

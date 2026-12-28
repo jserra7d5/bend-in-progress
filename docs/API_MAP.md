@@ -49,7 +49,7 @@ https://cityview.ci.bend.or.us/Portal/Permit/StatusReference?referenceNumber=PRA
 - Some target finish dates are years past. Hidden instead of shown as fact.
 - "Value on permit" adds up the distinct building valuations in a project. It is not a construction budget.
 
-- Files under `bendoregon.gov/wp-content/uploads` refuse automated downloads. Linked only.
+- Files under `bendoregon.gov/wp-content/uploads` refuse automated downloads, and so does the development code at `bend.municipal.codes`. Linked only.
 
 ## Privacy
 

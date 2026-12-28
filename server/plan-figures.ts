@@ -2,7 +2,8 @@ import type { Link } from '../shared/types.ts'
 
 /**
  * Homes and acreage for each master plan. The city's map data has only outlines, so these were copied
- * by hand from the documents linked beside them (December 2026). Leave out what a document doesn't say;
+ * by hand in December 2026 from search summaries of the documents linked beside them. Nobody has yet
+ * checked them against the full text: the city's file server and code site refuse automated visits. Leave out what a document doesn't say;
  * the page then shows "Not listed". Update a plan here when the city amends it.
  */
 export interface PlanFigures {
