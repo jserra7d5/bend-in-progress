@@ -13,7 +13,7 @@ const byZoom = (...stops: number[]) => ['interpolate', ['linear'], ['zoom'], ...
  * numbers and district names go in with the labels. Returns a stop function.
  */
 /** From here in, the basemap's own data names the major streets. */
-const BASEMAP_NAMES = 13
+const BASEMAP_NAMES = 14
 
 export function addReferenceLayers(map: maplibregl.Map, firstLabel: string | undefined): () => void {
   for (const id of ['zoning', 'zoning-names', 'lots', 'lot-numbers', 'districts', 'district-names', 'radius', 'parcel', ...AREA_LAYERS, 'area-names', 'area-open', 'main-streets', 'plan-names']) map.addSource(id, { type: 'geojson', data: NOTHING, ...(id === 'lots' && { tolerance: 0.1, maxzoom: 17 }) })
@@ -114,6 +114,15 @@ export function addReferenceLayers(map: maplibregl.Map, firstLabel: string | und
       show(['districts-edge', 'districts-line', 'districts-names'], on.has('districts'))
       show(['zoning-fill', 'zoning-line', 'zoning-names'], on.has('zoning'))
     }),
+    // Thin lettering gets lost among trees and roofs, so over a photo every street name is bold with a wider white edge.
+    effect(() => {
+      const photo = S.imagery.value !== null
+      for (const id of streetLabels) {
+        if (!id.startsWith('highway-name')) continue
+        map.setLayoutProperty(id, 'text-font', photo || id.endsWith('major') ? BOLD : ['Noto Sans Regular'])
+        map.setPaintProperty(id, 'text-halo-width', photo ? 2.6 : 2.2)
+      }
+    }),
     effect(() => { if (zoomToLots.value) map.easeTo({ zoom: 16.5, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900, essential: true }) }),
   ]
   return () => stops.forEach((stop) => stop())
@@ -140,7 +149,7 @@ function strengthenStreetNames(map: maplibregl.Map): string[] {
     map.setLayerZoomRange(id, major ? BASEMAP_NAMES : id.endsWith('minor') ? 13.5 : 15.5, 24)
     map.setLayoutProperty(id, 'text-field', shortName)
     map.setLayoutProperty(id, 'text-font', major ? BOLD : ['Noto Sans Regular'])
-    map.setLayoutProperty(id, 'text-size', major ? byZoom(BASEMAP_NAMES, 13, 14, 14, 18, 19) : byZoom(13.5, 11, 15, 13, 18, 17))
+    map.setLayoutProperty(id, 'text-size', major ? byZoom(BASEMAP_NAMES, 14, 18, 19) : byZoom(13.5, 11, 15, 13, 18, 17))
     map.setLayoutProperty(id, 'symbol-spacing', 220)
     map.setPaintProperty(id, 'text-color', id.endsWith('path') ? '#4d5a54' : '#111a16')
     map.setPaintProperty(id, 'text-halo-color', '#fff')
