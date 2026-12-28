@@ -12,7 +12,7 @@ Choices that would be easy to undo by accident, and why they were made. Newest a
 - **Pins react only where they are drawn.** They used to catch the mouse in a larger square.
 - **The buffer is measured from the address or clicked point**, not the lot's edge. An official notice list may need the lot line.
 - **The repository is public** because Vercel's free plan only lets several people publish from a public one.
-- **Previews are public and expire after a week.** They need no login, so they can be shared to try out.
+- **Previews are public and expire after about a month**, which is Vercel's default. They need no login, so they can be shared to try out.
 - **Homes and acres in master plans are copied by hand** into `server/plan-figures.ts`, with a link to each document. The city's map data has only outlines and names. A figure we couldn't find reads "Not listed", never zero or a guess.
 - **"Considered for expansion" shows only the two sites offered in 2024.** The city's next growth plan hasn't published candidate areas yet.
 - **Dragging the map on a phone tucks every bar off the left edge.** The buttons there bring them back, and picking something brings the details back. Tucking isn't remembered for the next visit.

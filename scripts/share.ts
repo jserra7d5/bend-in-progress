@@ -1,5 +1,5 @@
 /** Put this branch's committed work on a public preview address, without touching the live site. */
-import { deployed, openPull } from './github.ts'
+import { deployed, openPull, previewUrl } from './github.ts'
 import { answers, catchUp, prove, read, step, stop } from './lib.ts'
 
 const branch = read('git', 'branch', '--show-current').text
@@ -9,7 +9,8 @@ if (!read('git', 'log', '--oneline', 'origin/main..HEAD').text) stop('Nothing he
 await prove()
 step('upload', 'git', 'push', '-u', 'origin', branch)
 const pull = openPull(branch, read('git', 'log', '-1', '--format=%s').text)
-const url = await deployed(read('git', 'rev-parse', 'HEAD').text)
+await deployed(read('git', 'rev-parse', 'HEAD').text)
+const url = await previewUrl(pull)
 if (await answers(url)) step('preview works', 'node', 'scripts/smoke.ts', url)
 else console.log(`note: this computer can't open ${url} to check it (blocked network, or the preview asks for a login).`)
 console.log(`PREVIEW: ${url} (pull request #${pull.number}). Anyone with the link can open it. The live site has not changed.`)
