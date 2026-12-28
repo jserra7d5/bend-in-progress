@@ -15,42 +15,56 @@ const launch = (args: string[] = []): Promise<Browser> =>
   chromium.launch({ channel: 'chrome', args }).catch(() => chromium.launch({ args }))
     .catch(() => stop('No browser to test with. Run: npx playwright install chromium'))
 
-async function visit(name: string, browser: Browser, options: BrowserContextOptions): Promise<string[]> {
+async function visit(device: string, browser: Browser, options: BrowserContextOptions): Promise<string[]> {
   const problems: string[] = []
   const page = await (await browser.newContext(options)).newPage()
   page.setDefaultTimeout(12_000)
   page.on('pageerror', (e) => problems.push(`script error: ${e.message}`))
   // Only our own server counts; a slow map tile elsewhere isn't this change's fault.
   page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(url)) problems.push(`HTTP ${r.status()} ${r.url()}`) })
+  const tool = (label: string) => page.click(`.tools button:has-text("${label}")`)
+  const search = async (text: string) => {
+    if (options.isMobile) await tool('Search')
+    await page.fill('.search input', text)
+  }
   try {
     await page.goto(url)
-    await page.locator('.rows li').first().waitFor()
+    // The details start out of the way; one press brings the list.
+    await page.locator('.panel.tucked').waitFor({ state: 'attached' })
+    await page.locator('.rows li').first().waitFor({ state: 'attached' })
     await page.locator('.maplibregl-canvas, .leaflet-container').first().waitFor()
     await page.waitForTimeout(1500)
-    await page.screenshot({ path: `${shots}/${name}-1-start.png` })
-    await page.fill('.search input', '1000 NW Wall')
+    await page.screenshot({ path: `${shots}/${device}-1-start.png` })
+    for (const [name, box] of [['Legend', '.legend'], ['Filters', '.menu.filters'], ['Table', '.menu.table']] as const) {
+      await tool(name)
+      await page.locator(box).waitFor()
+      await page.waitForTimeout(400)
+      await page.screenshot({ path: `${shots}/${device}-${name.toLowerCase()}.png` })
+    }
+    await tool('Table')
+    await search('1000 NW Wall')
     await page.locator('.hits li').first().waitFor()
     await page.keyboard.press('Enter')
     await page.locator('.lots-near').waitFor()
-    if (!(await page.locator('.map-layers').isVisible())) await page.click(':is(.tools, .rail) button:has-text("Layers"):visible')
-    await page.check('.map-layers label:has-text("Tax lots")')
-    await page.check('.map-layers label:has-text("Neighborhood")')
-    await page.click('.map-layers header button')
+    await tool('Layers')
+    await page.check('.menu.layers label:has-text("Tax lots")')
+    await page.check('.menu.layers label:has-text("Neighborhood")')
+    await page.click('.menu.layers header button')
     await page.waitForTimeout(1500)
-    await page.screenshot({ path: `${shots}/${name}-2-address.png` })
+    await page.screenshot({ path: `${shots}/${device}-2-address.png` })
     // On a phone, opening the layers puts the details away.
-    if (options.isMobile) await page.click('.rail button:has-text("Details")')
+    if (options.isMobile) await tool('Details')
     await page.click('.place .back')
     await page.locator('.rows li button').first().click()
     await page.locator('.detail h2').waitFor()
     await page.waitForTimeout(1200)
-    await page.screenshot({ path: `${shots}/${name}-3-project.png` })
+    await page.screenshot({ path: `${shots}/${device}-3-project.png` })
     // Find a master plan by name and read about it.
-    await page.fill('.search input', 'Petrosa')
+    await search('Petrosa')
     await page.locator('.hits li:has-text("Master plan")').first().click()
     await page.locator('.detail h2:has-text("Petrosa")').waitFor()
     await page.waitForTimeout(1200)
-    await page.screenshot({ path: `${shots}/${name}-4-plan.png` })
+    await page.screenshot({ path: `${shots}/${device}-4-plan.png` })
     if (options.isMobile) {
       const box = page.viewportSize()!
       await page.mouse.move(box.width / 2, box.height * 0.3)
@@ -59,16 +73,16 @@ async function visit(name: string, browser: Browser, options: BrowserContextOpti
       await page.mouse.up()
       await page.locator('.panel.tucked').waitFor({ state: 'attached' })
       await page.waitForTimeout(500)
-      await page.screenshot({ path: `${shots}/${name}-5-tucked.png` })
-      await page.click('.rail button:has-text("Details")')
+      await page.screenshot({ path: `${shots}/${device}-5-tucked.png` })
+      await tool('Details')
       await page.locator('.detail h2:has-text("Petrosa")').waitFor()
     }
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) problems.push('the page scrolls sideways')
   } catch (e) {
     problems.push((e as Error).message.split('\n').slice(0, 3).join(' '))
-    await page.screenshot({ path: `${shots}/${name}-problem.png` }).catch(() => {})
+    await page.screenshot({ path: `${shots}/${device}-problem.png` }).catch(() => {})
   }
-  return problems.map((p) => `${name}: ${p}`)
+  return problems.map((p) => `${device}: ${p}`)
 }
 
 await mkdir(shots, { recursive: true })

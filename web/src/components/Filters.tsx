@@ -1,21 +1,11 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useState } from 'preact/hooks'
 import { activeCount, type Facet, facetCounts, type Filter, STAGES, type Stage } from '../../../shared/filter.ts'
 import { CATEGORIES } from '../../../shared/types.ts'
 import { CATEGORY } from '../categories.ts'
 import { count, money, when } from '../format.ts'
-import { candidates, clearFilter, counts, enabled, filter, filtersOpen, frameResults, inView, layersOpen, permitState, setFilter, showLayers, tableOpen, toggle, visible } from '../state.ts'
+import { candidates, clearFilter, counts, enabled, filter, frameResults, inView, menu, permitState, setFilter, setMenu, showList, toggle, visible } from '../state.ts'
 import { Icon } from './Icon.tsx'
-
-export function Tools() {
-  const n = activeCount(filter.value)
-  return (
-    <div class="tools">
-      <button type="button" class="quiet" aria-haspopup="dialog" onClick={() => { filtersOpen.value = true }}><Icon name="filter" size={18} />Filters{n > 0 && <span class="bubble">{n}</span>}</button>
-      <button type="button" class="quiet" aria-pressed={tableOpen.value} onClick={() => { tableOpen.value = !tableOpen.value }}><Icon name="table" size={18} />Table</button>
-      <button type="button" class="quiet" aria-expanded={layersOpen.value} aria-pressed={layersOpen.value} onClick={() => showLayers(!layersOpen.value)}><Icon name="layers" size={18} />Layers</button>
-    </div>
-  )
-}
+import { Menu } from './Menu.tsx'
 
 const range = (lo: string | undefined, hi: string | undefined) => (lo && hi ? `${lo} to ${hi}` : lo ? `${lo} or later` : `up to ${hi}`)
 
@@ -71,41 +61,35 @@ const DateField = ({ label, k }: { label: string; k: 'startFrom' | 'startTo' }) 
   <label class="num"><span>{label}</span><input class="field" type="date" value={filter.value[k] ?? ''} onChange={(e) => setFilter({ [k]: e.currentTarget.value || undefined })} /></label>
 )
 
-export function FilterDialog() {
-  const el = useRef<HTMLDialogElement>(null)
-  const open = filtersOpen.value
-  useEffect(() => { if (open) el.current?.showModal(); else el.current?.close() }, [open])
-  const close = () => { filtersOpen.value = false }
-  // Don't leave someone looking at an empty patch of map when the matches are elsewhere.
-  const show = () => { close(); if (!inView.value.length && visible.value.length) frameResults.value++ }
+export function FilterMenu() {
+  if (menu.value !== 'filters') return null
+  const show = () => {
+    setMenu(null)
+    showList()
+    // Don't leave someone looking at an empty patch of map when the matches are elsewhere.
+    if (!inView.value.length && visible.value.length) frameResults.value++
+  }
   const f = filter.value
+  const footer = <><button type="button" class="linkish" disabled={!activeCount(f)} onClick={clearFilter}>Clear all</button><button type="button" class="primary" onClick={show}>List {count(visible.value.length, 'project')}</button></>
   return (
-    <dialog ref={el} class="filters" aria-labelledby="filters-title" onClose={close} onClick={(e) => { if (e.target === el.current) close() }}>
-      {open && (
-        <div class="filters-box">
-          <header><h2 id="filters-title">Filter projects</h2><button type="button" class="icon-btn" aria-label="Close filters" onClick={close}><Icon name="close" /></button></header>
-          <div class="filters-body">
-            <label class="num wide"><span>Contains these words</span><input class="field" type="text" value={f.q} placeholder="Title, description, filing number, tax lot or address" onInput={(e) => setFilter({ q: e.currentTarget.value })} /></label>
-            <fieldset class="facet"><legend>Category</legend>
-              <div class="options">{CATEGORIES.map((c) => <label key={c}><input type="checkbox" checked={enabled.value.has(c)} onChange={() => toggle(c)} /><span>{CATEGORY[c].label}</span><small>{c === 'permits' && permitState.value === 'loading' ? 'Loading…' : counts.value[c]?.toLocaleString('en-US') ?? ''}</small></label>)}</div>
-            </fieldset>
-            <FacetList title="Stage" facet="stages" label={(v) => STAGES[v as Stage] ?? v} order={Object.keys(STAGES)} />
-            <FacetList title="Project type" facet="kinds" searchable />
-            <FacetList title="Neighborhood" facet="districts" searchable />
-            <fieldset class="facet"><legend>Size</legend>
-              <div class="pair"><NumberField label="Value from ($)" k="minValue" step={100000} /><NumberField label="Value to ($)" k="maxValue" step={100000} /></div>
-              <div class="pair"><NumberField label="Homes, at least" k="minUnits" /><NumberField label="Square feet, at least" k="minSqft" step={1000} /></div>
-            </fieldset>
-            <fieldset class="facet"><legend>Dates</legend>
-              <div class="pair"><DateField label="Filed or started from" k="startFrom" /><DateField label="Filed or started to" k="startTo" /></div>
-              <div class="pair"><NumberField label="Finishing from (year)" k="finishFrom" /><NumberField label="Finishing to (year)" k="finishTo" /></div>
-            </fieldset>
-            <FacetList title="Agency" facet="agencies" />
-            <p class="note">A project that doesn’t list a value, size or date is left out when you filter on it.</p>
-          </div>
-          <footer><button type="button" class="linkish" disabled={!activeCount(f)} onClick={clearFilter}>Clear all</button><button type="button" class="quiet" onClick={() => { tableOpen.value = true; show() }}>View as table</button><button type="button" class="primary" onClick={show}>Show {count(visible.value.length, 'project')}</button></footer>
-        </div>
-      )}
-    </dialog>
+    <Menu id="filters" title="Filter projects" footer={footer}>
+      <label class="num wide"><span>Contains these words</span><input class="field" type="text" value={f.q} placeholder="Title, description, filing number, tax lot or address" onInput={(e) => setFilter({ q: e.currentTarget.value })} /></label>
+      <fieldset class="facet"><legend>Category</legend>
+        <div class="options">{CATEGORIES.map((c) => <label key={c}><input type="checkbox" checked={enabled.value.has(c)} onChange={() => toggle(c)} /><span>{CATEGORY[c].label}</span><small>{c === 'permits' && permitState.value === 'loading' ? 'Loading…' : counts.value[c]?.toLocaleString('en-US') ?? ''}</small></label>)}</div>
+      </fieldset>
+      <FacetList title="Stage" facet="stages" label={(v) => STAGES[v as Stage] ?? v} order={Object.keys(STAGES)} />
+      <FacetList title="Project type" facet="kinds" searchable />
+      <FacetList title="Neighborhood" facet="districts" searchable />
+      <fieldset class="facet"><legend>Size</legend>
+        <div class="pair"><NumberField label="Value from ($)" k="minValue" step={100000} /><NumberField label="Value to ($)" k="maxValue" step={100000} /></div>
+        <div class="pair"><NumberField label="Homes, at least" k="minUnits" /><NumberField label="Square feet, at least" k="minSqft" step={1000} /></div>
+      </fieldset>
+      <fieldset class="facet"><legend>Dates</legend>
+        <div class="pair"><DateField label="Filed or started from" k="startFrom" /><DateField label="Filed or started to" k="startTo" /></div>
+        <div class="pair"><NumberField label="Finishing from (year)" k="finishFrom" /><NumberField label="Finishing to (year)" k="finishTo" /></div>
+      </fieldset>
+      <FacetList title="Agency" facet="agencies" />
+      <p class="note">A project that doesn’t list a value, size or date is left out when you filter on it.</p>
+    </Menu>
   )
 }

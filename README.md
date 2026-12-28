@@ -30,7 +30,7 @@ Phone on the same network or tailnet: `HOST=0.0.0.0 npm run demo`, then open `ht
                       web/src/state.ts   signals: filters, selection, place, imagery year
                       web/src/map.ts     MapLibre GL layers
                       web/src/map-basic.ts  Leaflet stand-in when the browser has no WebGL
-                      web/src/components panel (laptop) / bottom sheet (phone)
+                      web/src/components toolbar and its menus; project details as a side panel (laptop) or bottom sheet (phone)
 ```
 
 Starts instantly from the committed copy, then refreshes in the background. If a source is down, its last good rows stay up and "Where this comes from" says so.

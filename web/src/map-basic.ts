@@ -8,7 +8,7 @@ import type { LngLat, Project } from '../../shared/types.ts'
 import { CATEGORY } from './categories.ts'
 import { radiusLabel } from './format.ts'
 import { AREA_DRAW, areaAt, areaNames, BUFFER_COLOR, districtNames, labelPoints, layerData, LAYER_STYLE, LOT_ZOOM, lotsShown, openArea, plainMap, PLAN_NAME_ZOOM, planNames, zoomToLots } from './layers.ts'
-import { circleAround, CITY_VIEW, IMAGERY, padding, tableCover, TILES } from './map.ts'
+import { circleAround, CITY_VIEW, covered, IMAGERY, openingPadding, padding, TILES } from './map.ts'
 import * as S from './state.ts'
 
 const flip = ([lng, lat]: LngLat): L.LatLngTuple => [lat, lng]
@@ -30,16 +30,15 @@ export function createBasicMap(container: HTMLElement): () => void {
   let air: L.TileLayer | undefined, started = false
 
   const fit = (b: [LngLat, LngLat], maxZoom = 20) => {
-    const p = padding()
+    const p = started ? padding() : openingPadding()
     const moving = started && !matchMedia('(prefers-reduced-motion: reduce)').matches
     map[moving ? 'flyToBounds' : 'fitBounds'](box(b), { paddingTopLeft: [p.left, p.top], paddingBottomRight: [p.right, p.bottom], maxZoom, ...(moving ? { duration: 0.75, easeLinearity: 0.2 } : { animate: false }) })
   }
   const report = () => {
-    const b = map.getBounds()
-    const south = S.listCovers() ? map.containerPointToLatLng([0, innerHeight * 0.5]).lat
-      : tableCover() ? map.containerPointToLatLng([0, innerHeight - tableCover()]).lat : b.getSouth()
+    const { top, bottom, left } = covered(), { clientWidth, clientHeight } = container
+    const nw = map.containerPointToLatLng([left, top]), se = map.containerPointToLatLng([clientWidth, clientHeight - bottom])
     // Leaflet counts zoom one step higher than MapLibre.
-    batch(() => { S.zoom.value = map.getZoom() - 1; S.viewBounds.value = [[b.getWest(), south], [b.getEast(), b.getNorth()]] })
+    batch(() => { S.zoom.value = map.getZoom() - 1; S.viewBounds.value = [[nw.lng, se.lat], [se.lng, nw.lat]] })
   }
   const click = (id: string) => (e: L.LeafletMouseEvent) => { L.DomEvent.stopPropagation(e); S.select(id) }
 
@@ -221,7 +220,7 @@ export function createBasicMap(container: HTMLElement): () => void {
       const b = bounds(S.visible.peek().map((p) => p.point))
       if (b) fit(b, 16)
     }),
-    effect(() => { S.listCovers(); S.tableOpen.value; report() }),
+    effect(() => { S.listCovers(); S.listOut.value; S.menu.value; report() }),
   ]
   const observer = new ResizeObserver(() => map.invalidateSize())
   observer.observe(container)

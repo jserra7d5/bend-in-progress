@@ -2,20 +2,20 @@ import { useEffect, useRef } from 'preact/hooks'
 import { AreaView } from './components/AreaView.tsx'
 import { DataTable } from './components/DataTable.tsx'
 import { Detail } from './components/Detail.tsx'
-import { ActiveFilters, FilterDialog, Tools } from './components/Filters.tsx'
+import { ActiveFilters, FilterMenu } from './components/Filters.tsx'
 import { Layers } from './components/Layers.tsx'
+import { Legend } from './components/Legend.tsx'
 import { MapInfo } from './components/MapInfo.tsx'
 import { MapLayers } from './components/MapLayers.tsx'
 import { Panel } from './components/Panel.tsx'
 import { PlaceView } from './components/PlaceView.tsx'
 import { InView } from './components/ProjectList.tsx'
-import { Rail } from './components/Rail.tsx'
-import { SearchBox } from './components/SearchBox.tsx'
 import { Disclaimer, SourceDialog } from './components/Sources.tsx'
 import { TimeMachine } from './components/TimeMachine.tsx'
+import { Toolbar } from './components/Toolbar.tsx'
 import { openArea, startLayers } from './layers.ts'
 import { startMap } from './map.ts'
-import { all, enabled, loadPermits, loadProjects, loadState, place, select, selectArea, selected } from './state.ts'
+import { all, enabled, loadPermits, loadProjects, loadState, menu, place, select, selectArea, selected, setMenu } from './state.ts'
 
 const REFRESH_MS = 5 * 60_000
 
@@ -37,7 +37,7 @@ export function App() {
     const destroy = startMap(map.current!)
     const stopLayers = startLayers()
     const timer = setInterval(() => { if (!document.hidden) void loadProjects() }, REFRESH_MS)
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement) && !document.querySelector('dialog[open]')) { select(null); selectArea(null) } }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement) && !document.querySelector('dialog[open]')) { if (menu.peek()) setMenu(null); else { select(null); selectArea(null) } } }
     addEventListener('keydown', esc)
     return () => { destroy(); stopLayers(); clearInterval(timer); removeEventListener('keydown', esc) }
   }, [])
@@ -45,13 +45,13 @@ export function App() {
   const p = selected.value
   return (
     <>
-      <div class="top"><h1>Bend in Progress</h1><SearchBox /><Tools /></div>
+      <Toolbar />
       <main ref={map} class="map" aria-label="Map of Bend" />
-      <Rail />
       <TimeMachine />
       <MapLayers />
       <DataTable />
-      <FilterDialog />
+      <FilterMenu />
+      <Legend />
       <SourceDialog />
       <MapInfo />
       <Panel>

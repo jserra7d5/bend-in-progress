@@ -23,8 +23,6 @@ const DEFAULT_ON: Category[] = ['development', 'transportation', 'parks', 'schoo
 const linked = (() => { try { return fromParams(new URL(location.href).searchParams) } catch { return { filter: EMPTY, categories: undefined } } })()
 export const enabled = signal<ReadonlySet<Category>>(new Set(linked.categories ?? DEFAULT_ON))
 export const filter = signal<Filter>({ ...linked.filter, bbox: undefined, near: undefined })
-export const tableOpen = signal(new URL(location.href).searchParams.has('table'))
-export const filtersOpen = signal(false)
 /** Bumped to ask the map to frame every matching project. */
 export const frameResults = signal(0)
 export const setFilter = (patch: Partial<Filter>): void => { filter.value = { ...filter.value, ...patch } }
@@ -40,34 +38,42 @@ const DEFAULT_LAYERS = 'streets,lots,districts,city-limits,ugb'
 export const imagery = signal<number | null>([2004, 2013, 2019, 2022, 2026].find((y) => String(y) === asked.get('photo')) ?? null)
 /** Reference layers switched on, apart from the projects themselves. */
 export const layers = signal<ReadonlySet<LayerId>>(new Set((asked.get('layers') ?? DEFAULT_LAYERS).split(',').filter((l): l is LayerId => (LAYERS as readonly string[]).includes(l))))
+/** The boxes that drop down from the toolbar. One at a time, so they never pile up. */
+export type MenuId = 'search' | 'filters' | 'table' | 'layers' | 'legend'
 const REMEMBER = 'layers-open'
-/** Open on a first visit to a laptop; after that, however this person left it. Storage can be blocked, so it is optional. */
-export const layersOpen = signal((() => {
-  if (phone.peek()) return false
-  try { return localStorage.getItem(REMEMBER) !== 'no' } catch { return true }
+/** The layers are open on a first visit to a laptop; after that, however this person left them. Storage can be blocked, so it is optional. */
+export const menu = signal<MenuId | null>((() => {
+  if (asked.has('table')) return 'table'
+  if (phone.peek()) return null
+  try { return localStorage.getItem(REMEMBER) === 'no' ? null : 'layers' } catch { return 'layers' }
 })())
-export function showLayers(open: boolean): void {
-  layersOpen.value = open
+export function setMenu(next: MenuId | null): void {
+  batch(() => {
+    menu.value = next
+    // A phone has room for a menu or the details, not both.
+    if (phone.peek() && next && next !== 'search') listOut.value = false
+  })
   if (phone.peek()) return
-  try { localStorage.setItem(REMEMBER, open ? 'yes' : 'no') } catch { /* private window */ }
+  try { localStorage.setItem(REMEMBER, next === 'layers' ? 'yes' : 'no') } catch { /* private window */ }
 }
+export const toggleMenu = (id: MenuId): void => setMenu(menu.peek() === id ? null : id)
 export function toggleLayer(id: LayerId): void {
   const next = new Set(layers.value)
   if (!next.delete(id)) next.add(id)
   layers.value = next
 }
 export const sheet = signal<SheetSnap>('half')
-/** On a phone the list and the basemap bar can be tucked off the left edge, like the layers. */
-export const listOut = signal(!matchMedia('(max-height: 500px)').matches)
-export const basemapOut = signal(true)
+/** The details and the basemap bar stay out of the way until asked for, or until a link needs them. */
+export const listOut = signal(asked.has('area'))
+export const basemapOut = signal(imagery.peek() !== null)
 export const sourcesOpen = signal(false)
 export const infoOpen = signal(true)
-/** Clear the way when someone moves the map. On a phone, the buttons on the left edge bring each bar back. */
+/** Clear the way when someone moves the map. On a phone everything goes back to the toolbar. */
 export function tuckBars(): void {
   infoOpen.value = false
-  if (phone.peek()) batch(() => { listOut.value = false; basemapOut.value = false; layersOpen.value = false })
+  if (phone.peek()) batch(() => { listOut.value = false; basemapOut.value = false; menu.value = null })
 }
-export const showList = () => { if (phone.value) layersOpen.value = false; listOut.value = true; if (sheet.value === 'peek') sheet.value = 'half' }
+export const showList = () => { if (phone.value) menu.value = null; listOut.value = true; if (sheet.value === 'peek') sheet.value = 'half' }
 /** How much of the map's height the list covers on a phone. */
 export const listCovers = (): boolean => phone.value && listOut.value && sheet.value !== 'peek'
 
@@ -121,7 +127,7 @@ export async function loadProjects(): Promise<void> {
   try {
     const snap = await fetchJson<Snapshot>('/api/projects')
     batch(() => { core.value = snap.projects; generatedAt.value = snap.generatedAt; loadState.value = 'ready' })
-  } catch { if (!core.value.length) loadState.value = 'error' }
+  } catch { if (!core.value.length) { loadState.value = 'error'; showList() } }
 }
 
 export async function loadPermits(): Promise<void> {
@@ -158,7 +164,7 @@ effect(() => {
   if (q.get('show') === DEFAULT_ON.join(',')) q.delete('show')
   if (selectedId.value) q.set('project', selectedId.value)
   if (selectedArea.value) q.set('area', selectedArea.value.key)
-  if (tableOpen.value) q.set('table', '1')
+  if (menu.value === 'table') q.set('table', '1')
   const on = LAYERS.filter((l) => layers.value.has(l)).join(',')
   if (on !== DEFAULT_LAYERS) q.set('layers', on)
   if (imagery.value) q.set('photo', String(imagery.value))

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { SearchHit } from '../../../shared/types.ts'
-import { chooseHit, runSearch } from '../state.ts'
+import { chooseHit, menu, phone, runSearch, setMenu } from '../state.ts'
 import { Icon } from './Icon.tsx'
 
 export function SearchBox() {
@@ -11,6 +11,9 @@ export function SearchBox() {
   const [failed, setFailed] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const settled = useRef('')
+  // On a phone the box waits behind its toolbar button.
+  const away = phone.value && menu.value !== 'search'
+  useLayoutEffect(() => { if (phone.peek() && !away) input.current?.focus() }, [away])
 
   useEffect(() => {
     const text = q.trim()
@@ -31,7 +34,7 @@ export function SearchBox() {
     void chooseHit(hit)
   }
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') { setOpen(false); return }
+    if (e.key === 'Escape') { setOpen(false); if (phone.peek()) setMenu(null); return }
     if (!hits?.length) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
@@ -41,7 +44,7 @@ export function SearchBox() {
   const showing = open && hits !== null
 
   return (
-    <div class="search" onFocusOut={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false) }}>
+    <div class="search" hidden={away} onFocusOut={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false) }}>
       <Icon name="search" />
       <input
         ref={input} type="text" value={q} placeholder="Search an address, tax lot or project" aria-label="Search an address, tax lot or project"

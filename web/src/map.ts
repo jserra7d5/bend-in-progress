@@ -66,13 +66,19 @@ export function circleAround([lng, lat]: LngLat, miles: number): Feature {
   return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] }, properties: { label: radiusLabel(miles) } }
 }
 
-/** Keep the target clear of the panel (desktop) or the bottom sheet (phone). */
-export const padding = () => isMobile()
-  ? { top: 90, bottom: S.listOut.peek() ? Math.round(innerHeight * 0.52) : 60, left: 80, right: 30 }
-  : { top: 60, bottom: 110 + tableCover(), left: S.layersOpen.peek() ? 340 : 60, right: 60 }
+/** How much of the map is hidden, in pixels from each side. Things slide over the map, so it never has to resize. The sizes are in styles.css. */
+export const covered = () => isMobile()
+  ? { top: 0, bottom: S.listCovers() ? Math.round(innerHeight * 0.5) : 0, left: 0 }
+  : { top: S.menu.peek() === 'table' ? Math.round(innerHeight * 0.46) + 10 : 0, bottom: 0, left: S.listOut.peek() ? 420 : 0 }
 
-/** The table slides over the map, so the map never has to resize; the camera just allows for it. */
-export const tableCover = () => (S.tableOpen.peek() && !isMobile() ? Math.round(innerHeight * 0.44) : 0)
+const besideMenu = () => (!isMobile() && ['layers', 'legend', 'filters'].includes(S.menu.peek() ?? '') ? 350 : 0)
+
+/** Keep what the camera is aimed at clear of whatever is open. */
+export const padding = () => {
+  const { top, bottom, left } = covered(), edge = isMobile() ? 45 : 60
+  return { top: top + edge, bottom: bottom + (S.basemapOut.peek() ? 110 : edge), left: left + Math.max(edge, besideMenu()), right: edge }
+}
+export const openingPadding = () => ({ top: 16, bottom: 16, left: covered().left + Math.max(16, besideMenu()), right: 16 })
 
 /** Start the full map, or the plain one where WebGL is missing. Never throws. */
 export function startMap(container: HTMLElement): () => void {
@@ -91,7 +97,7 @@ function createMap(container: HTMLElement): () => void {
   const map = new maplibregl.Map({
     container, style: 'https://tiles.openfreemap.org/styles/positron', bounds: CITY_VIEW,
     dragRotate: false, touchPitch: false,
-    fitBoundsOptions: { padding: isMobile() ? { top: 80, bottom: Math.round(innerHeight * 0.45), left: 0, right: 0 } : 20 },
+    fitBoundsOptions: { padding: openingPadding() },
     maxBounds: [[-121.9, 43.6], [-120.8, 44.5]], minZoom: 9, maxZoom: 20, attributionControl: false,
   })
   // Credits are in the MapInfo panel, for both kinds of map.
@@ -107,12 +113,10 @@ function createMap(container: HTMLElement): () => void {
   const src = (id: string) => map.getSource(id) as maplibregl.GeoJSONSource
 
   const reportBounds = () => {
-    const b = map.getBounds()
-    let south = b.getSouth()
-    // On a phone the sheet covers the lower half; only count what can be seen.
-    if (S.listCovers()) south = map.unproject([0, innerHeight * 0.5]).lat
-    else if (tableCover()) south = map.unproject([0, innerHeight - tableCover()]).lat
-    batch(() => { S.zoom.value = map.getZoom(); S.viewBounds.value = [[b.getWest(), south], [b.getEast(), b.getNorth()]] })
+    // Only count what can be seen.
+    const { top, bottom, left } = covered(), { clientWidth, clientHeight } = container
+    const nw = map.unproject([left, top]), se = map.unproject([clientWidth, clientHeight - bottom])
+    batch(() => { S.zoom.value = map.getZoom(); S.viewBounds.value = [[nw.lng, se.lat], [se.lng, nw.lat]] })
   }
 
   map.on('load', () => {
@@ -190,7 +194,7 @@ function createMap(container: HTMLElement): () => void {
         if (b) glide(map, b, 16)
       }),
       effect(() => { showImagery(map, S.imagery.value, firstLabel) }),
-      effect(() => { S.listCovers(); S.tableOpen.value; reportBounds() }),
+      effect(() => { S.listCovers(); S.listOut.value; S.menu.value; reportBounds() }),
     )
     map.on('moveend', reportBounds)
     wireClicks(map)

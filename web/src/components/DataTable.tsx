@@ -4,7 +4,7 @@ import { milesBetween } from '../../../shared/geo.ts'
 import type { Project } from '../../../shared/types.ts'
 import { CATEGORY } from '../categories.ts'
 import { count, money, when } from '../format.ts'
-import { enabled, filter, place, radius, select, selectedId, tableOpen, viewBounds, visible } from '../state.ts'
+import { enabled, filter, menu, place, radius, select, selectedId, setMenu, viewBounds, visible } from '../state.ts'
 import { Badge, Icon } from './Icon.tsx'
 
 type Value = string | number | undefined
@@ -35,7 +35,7 @@ function compare(a: Value, b: Value): number {
 }
 
 export function DataTable() {
-  return tableOpen.value ? <Table /> : null
+  return menu.value === 'table' ? <Table /> : null
 }
 
 function Table() {
@@ -73,7 +73,7 @@ function Table() {
   const first = Math.max(0, Math.floor(top / ROW) - 6), shown = rows.slice(first, first + 45)
 
   return (
-    <section class="table" aria-label="Project table">
+    <section class="menu table" aria-label="Project table">
       <div class="table-bar">
         <h2>{count(rows.length, 'project')}</h2>
         <p>{[total ? `${money(total)} listed value` : '', homes ? count(homes, 'home') : ''].filter(Boolean).join(', ')}</p>
@@ -84,7 +84,7 @@ function Table() {
         <a class="quiet" href={link('csv')} download><Icon name="down" size={18} />CSV</a>
         <a class="quiet" href={link('geojson')} download><Icon name="down" size={18} />GeoJSON</a>
         <button type="button" class="quiet" title="A live GeoJSON address for QGIS or ArcGIS, with these filters applied" onClick={copy}><Icon name="link" size={18} />{copied ? 'Copied' : 'Copy layer URL'}</button>
-        <button type="button" class="icon-btn close" aria-label="Close table" onClick={() => { tableOpen.value = false }}><Icon name="close" /></button>
+        <button type="button" class="icon-btn close" aria-label="Close table" onClick={() => setMenu(null)}><Icon name="close" /></button>
       </div>
       <div class="table-scroll" ref={box} onScroll={(e) => setTop(e.currentTarget.scrollTop)}>
         <table style={{ width: `${WIDTH}px` }} aria-rowcount={rows.length + 1}>
@@ -96,7 +96,7 @@ function Table() {
           <tbody>
             {first > 0 && <tr aria-hidden="true" style={{ height: `${first * ROW}px` }}><td colSpan={COLUMNS.length} /></tr>}
             {shown.map((p, n) => (
-              <tr key={p.id} aria-rowindex={first + n + 2} class={p.id === selectedId.value ? 'on' : ''} onClick={() => { select(p.id); if (matchMedia('(max-width: 800px)').matches) tableOpen.value = false }}>
+              <tr key={p.id} aria-rowindex={first + n + 2} class={p.id === selectedId.value ? 'on' : ''} onClick={() => select(p.id)}>
                 {COLUMNS.map((c, i) => {
                   const text = c.show ? c.show(p) : String(c.get(p) ?? '')
                   return <td key={c.name} class={c.right ? 'right' : ''} title={text}>{i === 0 ? <button type="button"><Badge category={p.category} size={22} /><span>{text}</span></button> : text}</td>

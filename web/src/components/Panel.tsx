@@ -1,11 +1,11 @@
 import type { ComponentChildren } from 'preact'
 import { useLayoutEffect, useRef } from 'preact/hooks'
-import { listOut, phone, place, selectedArea, selectedId, sheet, type SheetSnap } from '../state.ts'
+import { listOut, place, selectedArea, selectedId, sheet, type SheetSnap } from '../state.ts'
 import { Icon } from './Icon.tsx'
 
 const ORDER: SheetSnap[] = ['peek', 'half', 'full']
 
-/** A side panel on a laptop; a drag-up sheet on a phone. */
+/** A panel at the left on a laptop; a drag-up sheet on a phone. Hidden until something is picked or it is asked for. */
 export function Panel({ children }: { children: ComponentChildren }) {
   const el = useRef<HTMLElement>(null)
   const drag = useRef<{ y: number; top: number; t: number; moved: boolean } | null>(null)
@@ -36,11 +36,12 @@ export function Panel({ children }: { children: ComponentChildren }) {
     const top = (d.top + dy) / innerHeight
     sheet.value = top < 0.3 ? 'full' : top < 0.7 ? 'half' : 'peek'
   }
-  const tucked = phone.value && !listOut.value
+  const tucked = !listOut.value
   return (
-    <aside ref={el} class={`panel ${sheet.value} ${tucked ? 'tucked' : ''}`} inert={tucked} aria-label="Projects">
+    <aside ref={el} class={`panel ${sheet.value} ${tucked ? 'tucked' : ''}`} inert={tucked} aria-label="Project Details">
       <button type="button" class="grip" aria-label="Resize the project list" onPointerDown={down} onPointerMove={moveTo} onPointerUp={up} onPointerCancel={() => { drag.current = null; el.current!.style.transform = ''; el.current!.style.transition = '' }}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sheet.value = sheet.value === 'half' ? 'full' : 'half' } }}><span /></button>
+      <h2 class="panel-title">Project Details</h2>
       <button type="button" class="tuck" onClick={() => { listOut.value = false }}><Icon name="back" size={16} />Hide</button>
       <div class="panel-body" ref={body}>{children}</div>
     </aside>
