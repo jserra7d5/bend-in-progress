@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { lotSize } from '../../../shared/layers.ts'
 import { count, radiusLabel } from '../format.ts'
 import { placeDistrict } from '../layers.ts'
-import { chosenPhoto, closePlace, fetchJson, frameResults, imagery, layers, nearby, place, radius, setFilter, toggleLayer } from '../state.ts'
+import { chosenPhoto, closePlace, fetchJson, frameResults, imagery, layers, nearby, place, radius, radiusOut, setFilter, showRadius, toggleLayer } from '../state.ts'
 import { Icon } from './Icon.tsx'
 import { Rows } from './ProjectList.tsx'
 
@@ -50,6 +50,7 @@ export function PlaceView() {
       </div>
       <LotsInBuffer query={`lng=${here.point[0]}&lat=${here.point[1]}&miles=${radius.value.toFixed(5)}`} />
       <h3 class="near-title">{count(items.length, 'project')} within {radiusLabel(radius.value)}</h3>
+      {!radiusOut.value && <div class="actions"><button type="button" class="quiet" onClick={showRadius}><Icon name="radius" size={18} />Change the radius</button></div>}
       {items.length ? <Rows key={here.label} items={items} /> : <p class="empty">Nothing this close with these boxes checked. Try a wider radius.</p>}
     </section>
   )

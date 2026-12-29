@@ -34,6 +34,8 @@ export const clearFilter = (): void => { filter.value = EMPTY }
 export const selectedId = signal<string | null>(null)
 export const place = signal<Place | null>(null)
 export const radius = signal(0.5)
+/** The radius bar can be put away while its spot and circle stay on the map. */
+export const radiusOut = signal(true)
 export const viewBounds = signal<Bounds | null>(null)
 export const zoom = signal(11)
 const asked = new URL(location.href).searchParams
@@ -194,11 +196,15 @@ effect(() => {
 })
 
 export function closePlace(): void { place.value = null }
+/** Bring the radius bar back, with room for it on a phone. */
+export function showRadius(): void {
+  batch(() => { radiusOut.value = true; if (sideways.matches) tuckBars(); else if (sheet.value === 'full') sheet.value = 'half' })
+}
 
 /** Show an address, lot or clicked spot, then fill in the lot outline when it arrives. */
 export async function showPlace(at: { label?: string; point: LngLat; taxlot?: string; corner?: boolean }): Promise<void> {
   const next: Place = { label: at.label ?? 'This spot', point: at.point, taxlot: at.taxlot, parcelState: at.corner ? 'street' : 'loading' }
-  batch(() => { select(null); selectedArea.value = null; place.value = next; if (sideways.matches) tuckBars(); else showList() })
+  batch(() => { select(null); selectedArea.value = null; place.value = next; radiusOut.value = true; if (sideways.matches) tuckBars(); else showList() })
   if (at.corner) return
   const query = at.taxlot ? `taxlot=${encodeURIComponent(at.taxlot)}` : `lng=${at.point[0]}&lat=${at.point[1]}`
   const parcel = await fetchJson<Parcel>(`/api/parcel?${query}`).catch(() => undefined)

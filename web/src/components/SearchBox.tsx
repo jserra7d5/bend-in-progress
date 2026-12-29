@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { SearchHit } from '../../../shared/types.ts'
-import { chooseHit, menu, phone, runSearch, setMenu } from '../state.ts'
+import { chooseHit, closePlace, menu, phone, runSearch, setMenu } from '../state.ts'
 import { Icon } from './Icon.tsx'
 
 export function SearchBox() {
@@ -52,7 +52,7 @@ export function SearchBox() {
         autocomplete="off" spellcheck={false} enterkeyhint="search"
         onInput={(e) => { settled.current = ''; setQ(e.currentTarget.value) }} onFocus={() => setOpen(true)} onKeyDown={onKey}
       />
-      {q && <button type="button" class="icon-btn" aria-label="Clear search" onClick={() => { setQ(''); input.current?.focus() }}><Icon name="close" /></button>}
+      {q && <button type="button" class="icon-btn" aria-label="Clear search" onClick={() => { if (settled.current) closePlace(); setQ(''); input.current?.focus() }}><Icon name="close" /></button>}
       {showing && (
         <ul id="hits" role="listbox" class="hits">
           {hits.map((h, i) => (
