@@ -1,7 +1,7 @@
 import { LAYERS, ZONE_GROUPS } from '../../../shared/layers.ts'
 import { CATEGORIES } from '../../../shared/types.ts'
 import { CATEGORY } from '../categories.ts'
-import { BUFFER_COLOR, LAYER_STYLE, lotsTooFar } from '../layers.ts'
+import { BUFFER_COLOR, LAYER_STYLE, PLACE_COLOR, lotsTooFar } from '../layers.ts'
 import { enabled, layers, menu, place, setMenu } from '../state.ts'
 import { Badge } from './Icon.tsx'
 import { Menu } from './Menu.tsx'
@@ -26,6 +26,7 @@ export function Legend() {
       {(on.length > 0 || place.value) && <h3>Map layers</h3>}
       <ul>
         {on.map((id) => <li key={id}><Swatch id={id} /><span>{LAYER_STYLE[id].label}<small>{id === 'lots' && lotsTooFar.value ? 'Shows when you zoom in' : LAYER_STYLE[id].hint}</small></span></li>)}
+        {place.value && <li><svg class="swatch" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" fill="#e3ebe4" /><circle cx="16" cy="16" r="9" fill={PLACE_COLOR} stroke="#fff" stroke-width="3" /></svg><span>The spot you picked<small>Close in, its lot has a thick blue outline</small></span></li>}
         {place.value && <li><svg class="swatch" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" fill="#e3ebe4" /><circle cx="16" cy="16" r="10" fill={BUFFER_COLOR} fill-opacity=".2" stroke={BUFFER_COLOR} stroke-width="3" /></svg><span>Distance from your spot</span></li>}
       </ul>
       {layers.value.has('zoning') && <><h3>Zoning colors</h3><ul class="zones">{Object.values(ZONE_GROUPS).map((z) => <li key={z.label}><i style={{ background: z.color }} />{z.label}</li>)}</ul></>}

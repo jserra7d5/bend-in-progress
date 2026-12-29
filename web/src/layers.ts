@@ -16,15 +16,20 @@ export const LAYER_STYLE: Record<LayerId, { label: string; hint: string; color: 
   ugb: { label: 'Urban growth boundary (UGB)', hint: 'Where Bend may grow', color: '#00cdf2' },
   expansion: { label: 'UGB expansion areas', hint: 'Added since 2016', color: '#a5e000' },
   considered: { label: 'Considered for expansion', hint: 'Sites offered to the city in 2024', color: '#00d49a' },
+  places: { label: 'Parks and schools outside the UGB', hint: '', color: '#ff9d7a' },
 }
 /** How the outlines are drawn. `dash` is in line widths, as MapLibre counts it. */
 export const AREA_DRAW: Record<AreaLayerId, { edge: string; width: number; fill: number; dash?: [number, number] }> = {
+  places: { edge: '#4d1c08', width: 2.5, fill: 0.3 },
   expansion: { edge: '#26330a', width: 2.5, fill: 0.24 },
   considered: { edge: '#063b2c', width: 3, fill: 0.3, dash: [2.5, 1.5] },
   'city-limits': { edge: '#17130a', width: 1.8, fill: 0, dash: [4, 2.5] },
   ugb: { edge: '#07313a', width: 7, fill: 0 },
 }
 export const BUFFER_COLOR = '#16207a'
+/** The searched or clicked spot: a dot from afar, and its lot's outline once that is big enough to see. No pin or layer is this blue. */
+export const PLACE_COLOR = '#0a7cff'
+export const PLACE_OUTLINE_ZOOM = 15.5
 /** Lots are too small to read, and too many to draw, further out than this. */
 export const LOT_ZOOM = 14
 /** Close enough for a lot number to fit inside a typical city lot. */
@@ -133,7 +138,7 @@ export const openArea = computed(() => {
 })
 
 /** Names for the areas that are switched on, in dark shades of their layer's color. */
-const INK: Partial<Record<LayerId, string>> = { expansion: '#33470a', considered: '#00533c' }
+const INK: Partial<Record<LayerId, string>> = { expansion: '#33470a', considered: '#00533c', places: '#7a2a0c' }
 export const areaNames = computed((): FeatureCollection => ({
   type: 'FeatureCollection',
   features: OPENS.filter((id) => layers.value.has(id)).flatMap((id) =>

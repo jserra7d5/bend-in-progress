@@ -8,7 +8,7 @@ import { lotSize } from '../../shared/layers.ts'
 import { CATEGORIES, type LngLat, type Project } from '../../shared/types.ts'
 import { CATEGORY } from './categories.ts'
 import { radiusLabel } from './format.ts'
-import { areaAt, lotsShown, openArea } from './layers.ts'
+import { areaAt, lotsShown, openArea, PLACE_COLOR, PLACE_OUTLINE_ZOOM } from './layers.ts'
 import { addReferenceLayers } from './map-layers.ts'
 import * as S from './state.ts'
 
@@ -130,7 +130,7 @@ function createMap(container: HTMLElement): () => void {
     softenBasemap(map)
     const firstLabel = map.getStyle().layers.find((l) => l.type === 'symbol')?.id
     for (const c of CATEGORIES) map.addImage(`pin-${c}`, pinImage(CATEGORY[c].color, CATEGORY[c].glyph), { pixelRatio: 2 })
-    for (const id of ['shapes', 'dots', 'points', 'chosen']) map.addSource(id, { type: 'geojson', data: EMPTY })
+    for (const id of ['shapes', 'dots', 'points', 'place', 'chosen']) map.addSource(id, { type: 'geojson', data: EMPTY })
 
     disposers.push(addReferenceLayers(map, firstLabel))
     // Areas go under the UGB and city limits, whose lines they often share.
@@ -166,6 +166,9 @@ function createMap(container: HTMLElement): () => void {
     })
     map.addLayer({ id: 'pin-development', type: 'symbol', source: 'dots', minzoom: 13.2, filter: ['==', ['get', 'category'], 'development'], layout: pinLayout, paint: { 'icon-opacity': fade(0, 1) } })
     map.addLayer({ id: 'pins', type: 'symbol', source: 'points', layout: pinLayout })
+    // Over the pins, so the spot someone asked for is never hidden. Its lot's outline takes over close in.
+    const whenFar = ['interpolate', ['linear'], ['zoom'], PLACE_OUTLINE_ZOOM - 0.4, 1, PLACE_OUTLINE_ZOOM, ['case', ['get', 'outlined'], 0, 1]] as unknown as maplibregl.ExpressionSpecification
+    map.addLayer({ id: 'place-dot', type: 'circle', source: 'place', paint: { 'circle-radius': 14, 'circle-color': PLACE_COLOR, 'circle-stroke-color': '#fff', 'circle-stroke-width': 4, 'circle-opacity': whenFar, 'circle-stroke-opacity': whenFar } })
     map.addLayer({ id: 'chosen-halo', type: 'circle', source: 'chosen', paint: { 'circle-radius': 25, 'circle-radius-transition': { duration: 260 }, 'circle-color': '#fff', 'circle-opacity': 0.9, 'circle-stroke-color': colorByCategory, 'circle-stroke-width': 3 } })
     map.addLayer({ id: 'chosen-pin', type: 'symbol', source: 'chosen', layout: { 'icon-image': ['concat', 'pin-', ['get', 'category']], 'icon-allow-overlap': true, 'icon-size': 1.15 } })
 
@@ -198,6 +201,7 @@ function createMap(container: HTMLElement): () => void {
       }),
       effect(() => {
         const here = S.place.value
+        src('place').setData(here ? collection([{ type: 'Feature', geometry: { type: 'Point', coordinates: here.point }, properties: { outlined: Boolean(here.parcel) } }]) : EMPTY)
         src('parcel').setData(here?.parcel ? collection([{ type: 'Feature', geometry: here.parcel.shape, properties: {} }]) : EMPTY)
       }),
       growRadius((f) => src('radius').setData(f ? collection([f]) : EMPTY)),

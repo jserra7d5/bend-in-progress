@@ -22,7 +22,7 @@ Phone on the same network or tailnet: `HOST=0.0.0.0 npm run demo`, then open `ht
 ## How it fits together
 
 ```
-22 public sources ──> server/sources/*   fetch, keep only needed fields
+27 public sources ──> server/sources/*   fetch, keep only needed fields
                       server/store.ts    last good copy per source (memory > data/cache > data/seed)
                       server/compose.ts  pure: raw rows -> Project[]  (joins, de-dupes, plain language)
                       server/app.ts      /api/*, compressed once per refresh

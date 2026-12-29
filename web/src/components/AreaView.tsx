@@ -4,7 +4,7 @@ import { selectArea, selectedArea, showPlace } from '../state.ts'
 import { Icon } from './Icon.tsx'
 import { Disclaimer } from './Sources.tsx'
 
-/** What is known about one expansion area or considered site. */
+/** What is known about one expansion area, considered site, or park or school outside the boundary. */
 export function AreaView({ feature }: { feature: Feature }) {
   const a = areaInfo(feature), at = selectedArea.value?.point
   return (

@@ -47,7 +47,7 @@ export function SearchBox() {
     <div class="search" hidden={away} onFocusOut={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false) }}>
       <Icon name="search" />
       <input
-        ref={input} type="text" value={q} placeholder="Search an address, tax lot or project" aria-label="Search an address, tax lot or project"
+        ref={input} type="text" value={q} placeholder="Address, intersection, lot or project" aria-label="Search an address, intersection, tax lot or project"
         role="combobox" aria-expanded={showing} aria-controls="hits" aria-autocomplete="list" aria-activedescendant={showing && hits.length ? `hit-${active}` : undefined}
         autocomplete="off" spellcheck={false} enterkeyhint="search"
         onInput={(e) => { settled.current = ''; setQ(e.currentTarget.value) }} onFocus={() => setOpen(true)} onKeyDown={onKey}
@@ -60,7 +60,7 @@ export function SearchBox() {
               <strong>{h.label}</strong>{h.detail && <span>{h.detail}</span>}
             </li>
           ))}
-          {!hits.length && <li class="none" role="option" aria-selected="false">{failed ? 'Search isn’t responding. Try again in a moment.' : 'No matches in Bend. Try just the house number and street name.'}</li>}
+          {!hits.length && <li class="none" role="option" aria-selected="false">{failed ? 'Search isn’t responding. Try again in a moment.' : /[&/]| and | at /i.test(q) ? 'We can’t find those two streets meeting. Try just their names, like Wall & Greenwood.' : 'No matches in Bend. Try just the house number and street name.'}</li>}
         </ul>
       )}
     </div>

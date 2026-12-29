@@ -1,14 +1,16 @@
-import { type AreaLayerId, type LayerId } from '../../../shared/layers.ts'
-import { areaInfo, areaKey, failed, layerData, LAYER_STYLE, lotNumbersTooFar, lotsTooFar, plainMap, zoomToLots } from '../layers.ts'
+import { AREA_LAYERS, type AreaLayerId, type LayerId } from '../../../shared/layers.ts'
+import { AREA_DRAW, areaInfo, areaKey, failed, layerData, LAYER_STYLE, lotNumbersTooFar, lotsTooFar, plainMap, zoomToLots } from '../layers.ts'
 import { imagery, layers, menu, selectArea, toggleLayer } from '../state.ts'
 import { Menu } from './Menu.tsx'
 import { Disclaimer } from './Sources.tsx'
 import { Swatch } from './Swatch.tsx'
 
 const GROUPS: { title: string; ids: LayerId[] }[] = [
-  { title: 'Growth', ids: ['city-limits', 'ugb', 'expansion', 'considered'] },
+  { title: 'Growth', ids: ['city-limits', 'ugb', 'expansion', 'considered', 'places'] },
   { title: 'Streets, lots and zoning', ids: ['streets', 'lots', 'districts', 'zoning'] },
 ]
+
+const isArea = (id: LayerId): id is AreaLayerId => (AREA_LAYERS as readonly LayerId[]).includes(id)
 
 function note(id: LayerId): string {
   if (failed.value.has(id)) return 'Couldn’t load. Move the map or switch it off and on.'
@@ -36,7 +38,7 @@ export function MapLayers() {
           <div key={id}>
             <label><input type="checkbox" checked={on || fixed} disabled={fixed} onChange={() => toggleLayer(id)} /><Swatch id={id} /><span>{LAYER_STYLE[id].label}{hint && <small>{hint}</small>}</span></label>
             {id === 'lots' && lotNumbersTooFar.value && <button type="button" class="nudge" onClick={() => { zoomToLots.value++ }}>{lotsTooFar.value ? 'Zoom in to see tax lots' : 'Zoom in to see lot numbers'}</button>}
-            {(id === 'expansion' || id === 'considered') && on && <AreaList id={id} />}
+            {isArea(id) && AREA_DRAW[id].fill > 0 && on && <AreaList id={id} />}
           </div>
         )
       })}</fieldset>)}

@@ -1,3 +1,4 @@
+import { PARKS_PLAN_URL, ROAD_PLAN_URL } from '../../../shared/links.ts'
 import { useEffect, useState } from 'preact/hooks'
 import type { Link, SourceStatus } from '../../../shared/types.ts'
 import { ago } from '../format.ts'
@@ -18,6 +19,8 @@ const ALSO: (Link & { what: string })[] = [
   { label: 'City of Bend open data', url: 'https://data.bendoregon.gov/', what: 'Aerial photos, and everything else the city publishes' },
   { label: 'Deschutes County DIAL', url: 'https://dial.deschutes.org/', what: 'Official property records' },
   { label: 'Bend Development Code', url: 'https://bend.municipal.codes/BDC', what: 'Zoning rules and adopted master plans. Homes and acres for each plan were gathered by hand from summaries of city documents, linked on that plan' },
+  { label: 'Parks district five-year plan', url: PARKS_PLAN_URL, what: 'Park projects that don’t have their own page yet, copied by hand from the plan for 2027 to 2032' },
+  { label: 'Deschutes County road plan', url: ROAD_PLAN_URL, what: 'Costs and descriptions of county road projects, copied by hand from the plan for 2027 to 2031' },
 ]
 
 export function SourcesPage() {

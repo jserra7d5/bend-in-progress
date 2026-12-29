@@ -10,6 +10,7 @@ import type { Area } from './growth.ts'
 import { isTaxlot } from './lib/text.ts'
 import { LotIndex, lotsToCsv } from './lots.ts'
 import { parcelAt, parcelByTaxlot } from './parcel.ts'
+import { Corners } from './intersections.ts'
 import { search, SearchIndex } from './search.ts'
 import type { AddressRow, District, LotRow, StreetRow, ZoneRow } from './sources/city.ts'
 
@@ -57,7 +58,8 @@ export class State {
   setLots(rows: LotRow[]): void { this.lots = new LotIndex(rows) }
   setDistricts(rows: District[]): void { this.layers.set('districts', features(rows, (r) => r.shape, (r) => ({ name: r.name }))) }
   setZoning(rows: ZoneRow[]): void { this.layers.set('zoning', features(rows, (r) => r.shape, (r) => ({ zone: r.zone, color: ZONE_GROUPS[zoneGroup(r.zone)].color }))) }
-  setStreets(rows: StreetRow[]): void { this.layers.set('streets', features(rows, (r) => r.shape, (r) => ({ name: r.name, main: r.main }))) }
+  corners = new Corners([])
+  setStreets(rows: StreetRow[]): void { this.corners = new Corners(rows); this.layers.set('streets', features(rows, (r) => r.shape, (r) => ({ name: r.name, main: r.main }))) }
   setAreas(id: AreaLayerId, areas: Area[]): void { this.layers.set(id, features(areas, (a) => a.shape, (a) => a.info)) }
 }
 
@@ -71,7 +73,7 @@ export function createApp(state: State, sources: () => SourceStatus[], parcels: 
   app.get('/api/projects', (c) => state.main.respond(c.req.raw))
   app.get('/api/permits', (c) => state.permits.respond(c.req.raw))
   app.get('/api/sources', (c) => c.json(sources()))
-  app.get('/api/search', (c) => c.json(search((c.req.query('q') ?? '').slice(0, 100), state.index, state.projects)))
+  app.get('/api/search', (c) => c.json(search((c.req.query('q') ?? '').slice(0, 100), state.index, state.projects, state.corners)))
 
   app.get('/api/export', (c) => {
     const query = new URL(c.req.url).searchParams

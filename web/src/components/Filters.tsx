@@ -51,6 +51,7 @@ function FacetList({ title, facet, label = (v) => v, order, searchable }: { titl
   return (
     <Section title={title} chosen={chosen.size > 0 && `${chosen.size} chosen`}>
       {searchable && <input type="text" class="field" placeholder={`Find in ${title.toLowerCase()}`} aria-label={`Find in ${title.toLowerCase()}`} value={find} onInput={(e) => setFind(e.currentTarget.value)} />}
+      {facet === 'kinds' && !enabled.value.has('permits') && <button type="button" class="quiet" onClick={() => toggle('permits')}>Include ADUs and small permits</button>}
       <div class="options">
         {values.map((v) => <label key={v}><input type="checkbox" checked={chosen.has(v)} onChange={() => flip(v)} /><span>{label(v)}</span><small>{(n.get(v) ?? 0).toLocaleString('en-US')}</small></label>)}
         {!values.length && <p class="empty">Nothing to choose with the other filters set.</p>}
