@@ -56,6 +56,8 @@ async function visit(device: string, browser: Browser, options: BrowserContextOp
     await page.locator('.near-title:has-text("¼ mile")').waitFor()
     await page.waitForTimeout(1200)
     await page.screenshot({ path: `${shots}/${device}-radius.png` })
+    await page.click('.radius .icon-btn')
+    if (!(await page.locator('.place').count()) || (await page.locator('.radius').count())) problems.push('closing the radius bar should keep the spot')
     await tool('Layers')
     await page.check('.menu.layers label:has-text("Tax lots")')
     await page.check('.menu.layers label:has-text("Neighborhood")')
