@@ -66,7 +66,7 @@ export function App() {
             {loadState.value === 'error' ? <p class="empty">Projects didn’t load. <button type="button" class="linkish" onClick={() => void loadProjects()}>Try again</button></p>
               : loadState.value === 'loading' ? <p class="empty">Loading projects…</p>
               : place.value ? <PlaceView /> : <InView />}
-            <footer><p>An unofficial demo built on public data.</p><Disclaimer /></footer>
+            <footer><p>An unofficial map built on public data.</p><Disclaimer /></footer>
           </>
         )}
       </Panel>
