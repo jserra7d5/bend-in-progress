@@ -92,7 +92,8 @@ dt { font-size: 14px; color: var(--muted); } dd { font-size: 18px; font-weight: 
 
 .time { position: fixed; z-index: 2; bottom: 16px; left: calc(var(--left) + (100vw - var(--left)) / 2); translate: -50%; display: flex; align-items: stretch; gap: 4px; background: #fff; border-radius: 12px; padding: 5px; box-shadow: 0 3px 16px #17221e40; font-variant-numeric: tabular-nums; }
 .time button { min-width: 44px; height: 42px; padding: 0 12px; border-radius: 8px; text-align: center; } .time button:not([aria-pressed=true]):hover { background: var(--wash); } .time .play { display: grid; place-items: center; }
-.time .base { height: auto; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 0 15px; font-weight: 620; }
+/* The button centers its one child by itself, which every browser does alike; laying out the button itself does not. */
+.time .base { height: auto; margin: 0; padding: 0 15px; font-weight: 620; } .base span { display: inline-grid; justify-items: center; gap: 6px; line-height: 1; vertical-align: middle; }
 .photos { border-left: 1px solid var(--line); padding-left: 5px; } .photos p { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 3px 0 1px; font-size: 15px; font-weight: 680; } .photos > div { display: flex; }
 
 /* Not quite solid: Chrome leaves the map blank below a solid box that scrolls. */
