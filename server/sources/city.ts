@@ -10,7 +10,7 @@ import { defineSource } from './source.ts'
 export interface PlanningRow {
   group: number; number: string; title: string | null; type: string; status: string
   review: string | null; units: number | null; address: string | null; taxlot: string | null
-  filed?: string; point: LngLat
+  filed?: string; decided?: string; point: LngLat
 }
 
 export const planning = defineSource<PlanningRow>({
@@ -19,18 +19,38 @@ export const planning = defineSource<PlanningRow>({
     const rows = await queryAll<{
       GNMasterProjectID: number; ApplicationNumber: string; ApplicationDescription: string | null
       ApplicationTypeDesc: string | null; AppStatusDesc: string | null; AppReviewDesc: string | null
-      Units: number | null; Address: string | null; TAXLOT: string | null; ApplicationDate: number | null
+      Units: number | null; Address: string | null; TAXLOT: string | null; ApplicationDate: number | null; DecisionDate: number | null
     }>(`${CITY}/Planning/FeatureServer/0`, {
       where: `OverallStatus='A' OR (AppStatusDesc='Approved - Monitoring Conditions' AND ApplicationDate > ${monthsAgo(24)})`,
-      fields: ['GNMasterProjectID', 'ApplicationNumber', 'ApplicationDescription', 'ApplicationTypeDesc', 'AppStatusDesc', 'AppReviewDesc', 'Units', 'Address', 'TAXLOT', 'ApplicationDate'],
+      fields: ['GNMasterProjectID', 'ApplicationNumber', 'ApplicationDescription', 'ApplicationTypeDesc', 'AppStatusDesc', 'AppReviewDesc', 'Units', 'Address', 'TAXLOT', 'ApplicationDate', 'DecisionDate'],
       geometry: 'centroid',
     })
     return rows.flatMap(({ a, point }) => point && a.ApplicationNumber ? [{
       group: a.GNMasterProjectID, number: a.ApplicationNumber, title: scrubTitle(a.ApplicationDescription, a.ApplicationTypeDesc ?? ''),
       type: a.ApplicationTypeDesc ?? 'Planning application', status: a.AppStatusDesc ?? 'Active',
       review: a.AppReviewDesc, units: a.Units, address: a.Address, taxlot: a.TAXLOT,
-      filed: isoDay(a.ApplicationDate), point,
+      filed: isoDay(a.ApplicationDate), decided: isoDay(a.DecisionDate), point,
     }] : [])
+  },
+})
+
+/** Applications the city has approved, including closed ones, so a project can say what was approved before. */
+export type ApprovalRow = Pick<PlanningRow, 'group' | 'number' | 'title' | 'type' | 'status' | 'filed' | 'decided'>
+
+export const approvals = defineSource<ApprovalRow>({
+  id: 'approvals', label: 'City of Bend planning decisions since 2021', url: datasetPage('9b488ecb42fe4d869dce12482ca864cd'), ttlMinutes: 24 * 60,
+  async fetch() {
+    const rows = await queryAll<{
+      GNMasterProjectID: number; ApplicationNumber: string; ApplicationDescription: string | null; ApplicationTypeDesc: string | null
+      AppStatusDesc: string; ApplicationDate: number | null; DecisionDate: number | null
+    }>(`${CITY}/Planning/FeatureServer/0`, {
+      where: `AppStatusDesc LIKE 'Approved%' AND DecisionDate >= DATE '2021-01-01'`,
+      fields: ['GNMasterProjectID', 'ApplicationNumber', 'ApplicationDescription', 'ApplicationTypeDesc', 'AppStatusDesc', 'ApplicationDate', 'DecisionDate'], geometry: 'none',
+    })
+    return rows.map(({ a }) => ({
+      group: a.GNMasterProjectID, number: a.ApplicationNumber, title: scrubTitle(a.ApplicationDescription, a.ApplicationTypeDesc ?? ''),
+      type: a.ApplicationTypeDesc ?? 'Planning application', status: a.AppStatusDesc, filed: isoDay(a.ApplicationDate), decided: isoDay(a.DecisionDate),
+    }))
   },
 })
 

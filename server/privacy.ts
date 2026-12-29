@@ -26,7 +26,7 @@ export function scrubHomeText(text: string | null, address: string | null): stri
 
 /** Phone numbers, email addresses, and which staff member took the application. */
 const withoutContacts = (text: string): string =>
-  text.replace(/\b(tech|pe|inspector)\s*:\s*[a-z]+/gi, '').replace(/\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b/g, '').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '')
+  text.replace(/\b(tech|pe|inspector)\s*:\s*[a-z]+/gi, '').replace(/\bTECH\s+[A-Z]{3,}\b/g, '').replace(/\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b/g, '').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '')
 
 /** On business and apartment permits, names of companies matter; only drop sentences that cite a person. */
 export const scrubBusinessText = (text: string | null): string | null =>

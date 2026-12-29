@@ -154,3 +154,14 @@ export function labelPlaces(g: Geometry, width: number, height: number, zoom: nu
   const most = (rank: (p: LngLat) => number) => fits.reduce((best, p) => (rank(p) > rank(best) ? p : best))
   return [most((p) => p[1]), most((p) => -p[1]), most((p) => -p[0]), most((p) => p[0])]
 }
+
+/** Land area of a shape, close enough for areas the size of a park. */
+export function shapeAcres(g: Geometry): number {
+  const polygons = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []
+  const feet = 364_800
+  return polygons.reduce((sum, rings) => sum + rings.reduce((part, ring, i) => {
+    const squash = Math.cos(ring[0]![1]! * RAD), [x0, y0] = ring[0]!
+    const twice = ring.reduce((a, p, k) => { const q = ring[(k + 1) % ring.length]!; return a + ((p[0]! - x0!) * (q[1]! - y0!) - (q[0]! - x0!) * (p[1]! - y0!)) }, 0)
+    return part + (i ? -1 : 1) * (Math.abs(twice) / 2) * feet * feet * squash / 43_560
+  }, 0), 0)
+}

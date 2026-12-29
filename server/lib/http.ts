@@ -1,11 +1,11 @@
 const USER_AGENT = 'Mozilla/5.0 (compatible; bend-in-progress-demo)'
 
 /** GET with a hard timeout and one retry on network errors, 429 and 5xx. */
-export async function get(url: string, timeoutMs = 25_000): Promise<Response> {
+export async function get(url: string, timeoutMs = 25_000, accept?: string): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     try {
       const res = await fetch(url, {
-        headers: { 'user-agent': USER_AGENT },
+        headers: { 'user-agent': USER_AGENT, ...(accept && { accept }) },
         signal: AbortSignal.timeout(timeoutMs),
       })
       if (res.ok) return res
@@ -27,7 +27,7 @@ export class HttpError extends Error {
   }
 }
 
-export const getJson = async <T>(url: string): Promise<T> => (await get(url)).json() as Promise<T>
+export const getJson = async <T>(url: string): Promise<T> => (await get(url, undefined, 'application/json')).json() as Promise<T>
 export const getText = async (url: string): Promise<string> => (await get(url)).text()
 
 /** Map with bounded concurrency, so we stay polite to public servers. */

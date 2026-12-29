@@ -65,3 +65,10 @@ it('merges bond dashboard money into the matching city project', () => {
   expect(got).toHaveLength(1)
   expect(got[0]).toMatchObject({ category: 'transportation', budget: 4_000_000, percentComplete: 86, step: 2 })
 })
+
+it('gives accessory dwelling units their own type', () => {
+  const kind = (o: Partial<PermitRow>) => run([], [permit({ use: 'Accessory Dwelling Unit', value: 200_000, ...o })])[0]!.kind
+  expect(kind({})).toBe('Accessory dwelling unit (ADU)')
+  expect(kind({ type: 'Renovation/Alteration' })).toBe('Accessory dwelling unit (ADU)')
+  expect(kind({ type: 'Electrical' })).toBe('Electrical permit')
+})
