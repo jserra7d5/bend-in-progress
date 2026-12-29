@@ -4,7 +4,7 @@ import { districtAt } from '../../shared/filter.ts'
 import { anchor, gridCells, inPolygon, joinLines, labelPlaces, labelSpot, milesBetween } from '../../shared/geo.ts'
 import { AREA_LAYERS, type AreaLayerId, LAYERS, type LayerId } from '../../shared/layers.ts'
 import type { AreaInfo, LngLat } from '../../shared/types.ts'
-import { fetchJson, layers, place, selectedArea, viewBounds, visible, zoom } from './state.ts'
+import { fetchJson, layers, place, PROJECT_NAME_ZOOM, selectedArea, viewBounds, visible, zoom } from './state.ts'
 
 /** One strong colour each, none of them used by project pins. Dark or white edges keep them clear on photos. */
 export const LAYER_STYLE: Record<LayerId, { label: string; hint: string; color: string }> = {
@@ -139,9 +139,11 @@ export const openArea = computed(() => {
 
 /** Names for the areas that are switched on, in dark shades of their layer's color. */
 const INK: Partial<Record<LayerId, string>> = { expansion: '#33470a', considered: '#00533c', places: '#7a2a0c' }
+/** Parks and schools are named as close in as projects are, so they don't compete with them. */
+const placesNamed = computed(() => zoom.value >= PROJECT_NAME_ZOOM)
 export const areaNames = computed((): FeatureCollection => ({
   type: 'FeatureCollection',
-  features: OPENS.filter((id) => layers.value.has(id)).flatMap((id) =>
+  features: OPENS.filter((id) => layers.value.has(id) && (id !== 'places' || placesNamed.value)).flatMap((id) =>
     labelPoints(layerData[id].value).features.map((f) => ({ ...f, properties: { name: areaInfo(f).name, label: areaInfo(f).label ?? '', layer: id, ink: INK[id] } }))),
 }))
 

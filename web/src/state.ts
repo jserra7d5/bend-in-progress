@@ -38,7 +38,7 @@ export const viewBounds = signal<Bounds | null>(null)
 export const zoom = signal(11)
 const asked = new URL(location.href).searchParams
 /** In the order of LAYERS, so an unchanged map keeps a short address. */
-const DEFAULT_LAYERS = 'streets,lots,districts,city-limits,ugb,places'
+const DEFAULT_LAYERS = 'streets,lots,districts,city-limits,ugb'
 export const PHOTO_YEARS = [2004, 2013, 2019, 2022, 2026] as const
 export type PhotoYear = (typeof PHOTO_YEARS)[number]
 /** Projects are named on the map from this close in. */

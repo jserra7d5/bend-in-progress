@@ -27,7 +27,7 @@ const NEW_PARK = 'New neighborhood park', TRAIL = 'Trail project', PARK = 'Park 
 
 export const PARK_PLANS: ParkPlan[] = [
   {
-    slug: 'big-sky-bike-park-phase-2', title: 'Big Sky Bike Park phase 2: jumps and sessions zone', kind: PARK, point: [-121.2397331, 44.0657535], replacedBy: /big sky/i,
+    slug: 'big-sky-bike-park-phase-2', title: 'Big Sky Bike Park phase 2: jumps and sessions zone', kind: PARK, point: [-121.2397, 44.0672], approximate: true, replacedBy: /big sky/i,
     text: 'Phase 1 of the bike park opened in spring 2023. The district says phase 2 will be built in the future, with a slopestyle terrain park, which is a run of jumps, plus a start tower and a sessions zone. It has given no date, and the five-year plan has no money for it.',
     link: { label: 'Big Sky Bike Park on the parks district website', url: 'https://www.bendparksandrec.org/facility/big-sky-bike-park/' },
   },
