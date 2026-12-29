@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import type { Project } from '../../../shared/types.ts'
 import { CATEGORY } from '../categories.ts'
 import { count, futureFinish, money, when } from '../format.ts'
-import { imagery, place, select } from '../state.ts'
+import { chosenPhoto, imagery, place, select } from '../state.ts'
 import { Badge, Icon } from './Icon.tsx'
 
 function Stage({ p }: { p: Project }) {
@@ -69,7 +69,7 @@ export function Detail({ p }: { p: Project }) {
         </details>
       )}
       <div class="actions">
-        {!camera && imagery.value === null && <button type="button" class="quiet" onClick={() => { imagery.value = 2026 }}><Icon name="pin" size={18} />See it from the air</button>}
+        {!camera && imagery.value === null && <button type="button" class="quiet" onClick={() => { chosenPhoto.value = 2026 }}><Icon name="pin" size={18} />See it from the air</button>}
         <CopyLink />
       </div>
       <p class="source">From {p.agency}{p.updated && `, updated ${when(p.updated, true)}`}</p>

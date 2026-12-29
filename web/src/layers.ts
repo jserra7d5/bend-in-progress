@@ -1,7 +1,7 @@
 import { computed, effect, type Signal, signal } from '@preact/signals'
-import type { Feature, FeatureCollection } from 'geojson'
+import type { Feature, FeatureCollection, Point } from 'geojson'
 import { districtAt } from '../../shared/filter.ts'
-import { anchor, gridCells, inPolygon, joinLines, labelSpot, milesBetween } from '../../shared/geo.ts'
+import { anchor, gridCells, inPolygon, joinLines, labelPlaces, labelSpot, milesBetween } from '../../shared/geo.ts'
 import { AREA_LAYERS, type AreaLayerId, LAYERS, type LayerId } from '../../shared/layers.ts'
 import type { AreaInfo, LngLat } from '../../shared/types.ts'
 import { fetchJson, layers, place, selectedArea, viewBounds, visible, zoom } from './state.ts'
@@ -28,7 +28,7 @@ export const BUFFER_COLOR = '#16207a'
 /** Lots are too small to read, and too many to draw, further out than this. */
 export const LOT_ZOOM = 14
 /** Close enough for a lot number to fit inside a typical city lot. */
-export const LOT_NUMBER_ZOOM = 16.2
+export const LOT_NUMBER_ZOOM = 15.7
 
 export const NOTHING: FeatureCollection = { type: 'FeatureCollection', features: [] }
 /** The plain map's own pictures already have street names on them. */
@@ -169,10 +169,52 @@ export const districtNames = computed((): FeatureCollection => ({
   features: districtSpots.value.filter((d) => zoom.value >= d.zoom).map((d) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: d.point }, properties: { name: d.name } })),
 }))
 
-/** Project names stay off the map until close in; master plans cover enough ground to need one then. */
-export const PLAN_NAME_ZOOM = 15
+/** Master plans cover whole neighborhoods, so their names can show a little sooner than other projects'. */
+export const PLAN_NAME_ZOOM = 14.7
 /** Each master plan's name goes under its pin. */
 export const planNames = computed((): FeatureCollection => ({
   type: 'FeatureCollection',
   features: visible.value.flatMap((p) => (p.category === 'plans' ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: p.point }, properties: { name: p.title, label: p.label } }] : [])),
 }))
+
+/** How big a lot number is drawn. From zoom 18 the map number goes above it. */
+export const LOT_TEXT = { sizes: [LOT_NUMBER_ZOOM, 10, 18, 12.5, 20, 16], fullFrom: 18, lineHeight: 1.1 } as const
+function lotText(zoom: number): number {
+  const [z0, a, z1, b, z2, c] = LOT_TEXT.sizes
+  const between = (t: number, from: number, to: number) => from + (to - from) * Math.min(1, Math.max(0, t))
+  return zoom < z1 ? between((zoom - z0) / (z1 - z0), a, b) : between((zoom - z1) / (z2 - z1), b, c)
+}
+export const LOT_LABEL_ZOOMS = [15, 16, 17, 18, 19] as const
+/** About as far as a project's name reaches at the zoom where names start, in degrees. */
+const NEAR = { lng: 0.0022, lat: 0.0009 }
+const numbersOn = computed(() => layers.value.has('lots') && zoom.value >= LOT_NUMBER_ZOOM - 0.7)
+
+/**
+ * A point for each lot's number, with the places inside the lot it may move to when a project's name is in the way.
+ * `o15` to `o19` list them for each whole zoom level, the way MapLibre takes them: an anchor, then an offset in text heights.
+ */
+export const lotNumbers = computed((): FeatureCollection => {
+  if (!numbersOn.value) return NOTHING
+  const projects = visible.value.map((p) => p.point)
+  return { type: 'FeatureCollection', features: labelPoints(layerData.lots.value).features.map((f, i): Feature => {
+    const at = (f.geometry as Point).coordinates as LngLat, { num, map } = f.properties as { num: string; map: string }
+    const places: Record<string, unknown> = {}
+    const crowded = projects.some((p) => Math.abs(p[0] - at[0]) < NEAR.lng && Math.abs(p[1] - at[1]) < NEAR.lat)
+    for (const z of LOT_LABEL_ZOOMS) {
+      const real = Math.max(z, LOT_NUMBER_ZOOM), size = lotText(real), full = z >= LOT_TEXT.fullFrom && map
+      const wide = Math.max(num.length, full ? map.length : 0) * 0.62, tall = (full ? 2 : 1) * LOT_TEXT.lineHeight
+      const list: unknown[] = ['center', [0, 0]]
+      if (crowded) {
+        const em = (512 * 2 ** real) / 360 / size, squash = Math.cos((at[1] * Math.PI) / 180)
+        // Each anchor can be used once, so the offset also undoes what that anchor does to the text.
+        const undo = [['top', 0, -tall / 2], ['bottom', 0, tall / 2], ['left', -wide / 2, 0], ['right', wide / 2, 0]] as const
+        labelPlaces(layerData.lots.value.features[i]!.geometry, wide * size, tall * size, real).forEach(([x, y], n) => {
+          const [name, dx, dy] = undo[n]!
+          list.push(name, [(x - at[0]) * em + dx, (-(y - at[1]) * em) / squash + dy])
+        })
+      }
+      places[`o${z}`] = list
+    }
+    return { ...f, properties: { num, map, ...places } }
+  }) }
+})

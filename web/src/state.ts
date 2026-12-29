@@ -37,7 +37,14 @@ export const zoom = signal(11)
 const asked = new URL(location.href).searchParams
 /** In the order of LAYERS, so an unchanged map keeps a short address. */
 const DEFAULT_LAYERS = 'streets,lots,districts,city-limits,ugb'
-export const imagery = signal<number | null>([2004, 2013, 2019, 2022, 2026].find((y) => String(y) === asked.get('photo')) ?? null)
+export const PHOTO_YEARS = [2004, 2013, 2019, 2022, 2026] as const
+export type PhotoYear = (typeof PHOTO_YEARS)[number]
+/** Projects are named on the map from this close in. */
+export const PROJECT_NAME_ZOOM = 15.5
+/** The basemap someone chose: a photo's year, or null for the street map. Undefined until they choose, or a link does. */
+export const chosenPhoto = signal<PhotoYear | null | undefined>(PHOTO_YEARS.find((y) => String(y) === asked.get('photo')))
+/** The photo on show. Left alone, the newest one takes over close in, along with the project names. A choice always wins. */
+export const imagery = computed<PhotoYear | null>(() => (chosenPhoto.value !== undefined ? chosenPhoto.value : zoom.value >= PROJECT_NAME_ZOOM ? PHOTO_YEARS.at(-1)! : null))
 /** Reference layers switched on, apart from the projects themselves. */
 export const layers = signal<ReadonlySet<LayerId>>(new Set((asked.get('layers') ?? DEFAULT_LAYERS).split(',').filter((l): l is LayerId => (LAYERS as readonly string[]).includes(l))))
 /** The boxes that drop down from the toolbar. One at a time, so they never pile up. */
@@ -67,7 +74,7 @@ export function toggleLayer(id: LayerId): void {
 export const sheet = signal<SheetSnap>('half')
 /** The details and the basemap bar stay out of the way until asked for, or until a link needs them. */
 export const listOut = signal(asked.has('area'))
-export const basemapOut = signal(imagery.peek() !== null)
+export const basemapOut = signal(Boolean(chosenPhoto.peek()))
 export type PageId = 'sources' | 'tips'
 export const page = signal<PageId | null>(null)
 export const infoOpen = signal(true)
@@ -111,6 +118,14 @@ export const inView = computed(() => {
   const [[w, s], [e, n]] = box ?? [[-180, -90], [180, 90]]
   return visible.value.filter(({ point: [x, y], category }) => category !== 'cameras' && x >= w && x <= e && y >= s && y <= n).sort(significance)
 })
+
+/** Where the zoom buttons aim: whatever is open if it can be seen, or else the middle of the map that isn't covered. */
+export function zoomTarget(): LngLat | undefined {
+  const box = viewBounds.peek()
+  if (!box) return undefined
+  const [[w, s], [e, n]] = box, at = selected.peek()?.point ?? place.peek()?.point
+  return at && at[0] >= w && at[0] <= e && at[1] >= s && at[1] <= n ? at : [(w + e) / 2, (s + n) / 2]
+}
 
 export const nearby = computed(() => {
   const here = place.value
@@ -170,7 +185,7 @@ effect(() => {
   if (menu.value === 'table') q.set('table', '1')
   const on = LAYERS.filter((l) => layers.value.has(l)).join(',')
   if (on !== DEFAULT_LAYERS) q.set('layers', on)
-  if (imagery.value) q.set('photo', String(imagery.value))
+  if (chosenPhoto.value) q.set('photo', String(chosenPhoto.value))
   const next = q.size ? `?${q}` : location.pathname
   // Read the link's own project before the first write would drop it.
   queueMicrotask(() => history.replaceState(null, '', next))

@@ -16,13 +16,16 @@ maplibregl.setWorkerUrl(workerUrl)
 
 export const TILES = 'https://tiles.arcgis.com/tiles/JisFYcK2mIVg9ueP/arcgis/rest/services'
 /** The city's own aerial surveys, published as open map tiles. */
-export const IMAGERY: { year: number; service: string; minzoom: number; maxzoom: number }[] = [
+export const IMAGERY: { year: S.PhotoYear; service: string; minzoom: number; maxzoom: number }[] = [
   { year: 2004, service: 'Imagery_2004', minzoom: 12, maxzoom: 20 },
   { year: 2013, service: 'COB2013TilePkg', minzoom: 12, maxzoom: 20 },
   { year: 2019, service: 'City_of_Bend_2019_Imagery', minzoom: 12, maxzoom: 20 },
   { year: 2022, service: 'BendFirst', minzoom: 12, maxzoom: 20 },
   { year: 2026, service: 'Imagery_2026_Final', minzoom: 12, maxzoom: 20 },
 ]
+
+/** Photos are a little see-through, so the street map helps orient and what is drawn on top stands out. */
+export const PHOTO_OPACITY = 0.8
 
 export const CITY_VIEW: [LngLat, LngLat] = [[-121.385, 44.0], [-121.235, 44.125]]
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
@@ -105,6 +108,9 @@ function createMap(container: HTMLElement): () => void {
   // North is always up: turning or tilting by accident is easy on a phone, and there is no button to undo it.
   map.touchZoomRotate.disableRotation()
   map.keyboard.disableRotation()
+  const zoomBy = (step: number) => (options?: maplibregl.AnimationOptions, event?: unknown) => map.zoomTo(map.getZoom() + step, { ...options, around: S.zoomTarget() }, event)
+  map.zoomIn = zoomBy(1)
+  map.zoomOut = zoomBy(-1)
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), 'top-right')
   map.addControl(new maplibregl.ScaleControl({ maxWidth: 130, unit: 'imperial' }), 'bottom-left')
@@ -149,6 +155,15 @@ function createMap(container: HTMLElement): () => void {
       },
     })
     const pinLayout = { 'icon-image': ['concat', 'pin-', ['get', 'category']], 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 10.5, 0.55, 14, 1] } as maplibregl.SymbolLayerSpecification['layout']
+    // Under the pins, so pins keep their place and names fit around them, the most valuable projects first.
+    for (const source of ['dots', 'points']) map.addLayer({
+      id: `names-${source}`, type: 'symbol', source, minzoom: S.PROJECT_NAME_ZOOM, filter: ['!=', ['get', 'category'], 'plans'],
+      layout: {
+        'text-field': ['get', 'title'], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], S.PROJECT_NAME_ZOOM, 12, 18, 15], 'text-max-width': 11, 'text-line-height': 1.1, 'text-padding': 3,
+        'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': emphasis('', 2.3, 1.35), 'text-justify': 'auto', 'symbol-sort-key': ['-', 0, ['get', 'size']],
+      },
+      paint: { 'text-color': colorByCategory, 'text-halo-color': '#fff', 'text-halo-width': 2.2 },
+    })
     map.addLayer({ id: 'pin-development', type: 'symbol', source: 'dots', minzoom: 13.2, filter: ['==', ['get', 'category'], 'development'], layout: pinLayout, paint: { 'icon-opacity': fade(0, 1) } })
     map.addLayer({ id: 'pins', type: 'symbol', source: 'points', layout: pinLayout })
     map.addLayer({ id: 'chosen-halo', type: 'circle', source: 'chosen', paint: { 'circle-radius': 25, 'circle-radius-transition': { duration: 260 }, 'circle-color': '#fff', 'circle-opacity': 0.9, 'circle-stroke-color': colorByCategory, 'circle-stroke-width': 3 } })
@@ -171,6 +186,8 @@ function createMap(container: HTMLElement): () => void {
         const p = S.selected.value
         src('chosen').setData(p ? collection([toPoint(p)]) : EMPTY)
         const id = p?.id ?? ''
+        // Leave room for the larger ring around the open one.
+        for (const names of ['names-dots', 'names-points']) map.setLayoutProperty(names, 'text-radial-offset', emphasis(id, 2.3, 1.35))
         map.setPaintProperty('shape-line', 'line-opacity', emphasis(id, 1, id ? 0.3 : 0.75))
         map.setPaintProperty('shape-fill', 'fill-opacity', emphasis(id, 0.35, id ? 0.07 : 0.14))
         if (p) {
@@ -320,7 +337,13 @@ function showImagery(map: maplibregl.Map, year: number | null, before: string | 
     // Photos go under our own overlays, which start at the radius layer.
     map.addLayer({ id: `air-${chosen.year}`, type: 'raster', source: `air-${chosen.year}`, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 700 } } }, map.getLayer('zoning-fill') ? 'zoning-fill' : before)
   }
-  for (const { year: y } of IMAGERY) if (map.getLayer(`air-${y}`)) map.setPaintProperty(`air-${y}`, 'raster-opacity', y === year || (year !== null && y < year) ? 1 : 0)
+  if (chosen) map.setPaintProperty(`air-${chosen.year}`, 'raster-opacity', PHOTO_OPACITY)
+  const clearOthers = () => {
+    if (S.imagery.peek() !== year) return
+    for (const { year: y } of IMAGERY) if (y !== year && map.getLayer(`air-${y}`)) map.setPaintProperty(`air-${y}`, 'raster-opacity', 0)
+  }
+  // Keep the last photo until this one has loaded, so there is no flash of street map between them.
+  if (chosen) map.once('idle', clearOthers); else clearOthers()
   if (chosen && map.getZoom() < 14.5 && !S.framed()) map.easeTo({ zoom: 15, duration: calm.matches ? 0 : 900, easing: easeOut, essential: true })
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { IMAGERY } from '../map.ts'
-import { basemapOut, imagery } from '../state.ts'
+import { basemapOut, chosenPhoto, imagery, type PhotoYear } from '../state.ts'
 import { Icon } from './Icon.tsx'
 
 /** Switch between the street map and the city's aerial photos, or play through the years. */
@@ -11,13 +11,13 @@ export function TimeMachine() {
     const step = () => {
       const i = IMAGERY.findIndex((x) => x.year === imagery.peek())
       if (i === IMAGERY.length - 1) { setPlaying(false); return }
-      imagery.value = IMAGERY[i + 1]!.year
+      chosenPhoto.value = IMAGERY[i + 1]!.year
     }
     const timer = setInterval(step, 2200)
     return () => clearInterval(timer)
   }, [playing])
-  const pick = (y: number | null) => { setPlaying(false); imagery.value = y }
-  const play = () => { if (playing) { setPlaying(false); return } imagery.value = IMAGERY[0]!.year; setPlaying(true) }
+  const pick = (y: PhotoYear | null) => { setPlaying(false); chosenPhoto.value = y }
+  const play = () => { if (playing) { setPlaying(false); return } chosenPhoto.value = IMAGERY[0]!.year; setPlaying(true) }
   const year = imagery.value, tucked = !basemapOut.value
   return (
     <div class={`time ${tucked ? 'tucked' : ''}`} inert={tucked}>

@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { activeCount, type Facet, facetCounts, type Filter, STAGES, type Stage } from '../../../shared/filter.ts'
 import { CATEGORIES } from '../../../shared/types.ts'
@@ -34,6 +35,11 @@ export function ActiveFilters() {
   )
 }
 
+/** One kind of filter, folded to its name and what is chosen in it. */
+const Section = ({ title, chosen, children }: { title: string; chosen?: string | false; children: ComponentChildren }) => (
+  <details class="facet"><summary><span>{title}</span>{chosen && <small>{chosen}</small>}</summary>{children}</details>
+)
+
 function FacetList({ title, facet, label = (v) => v, order, searchable }: { title: string; facet: Facet; label?: (v: string) => string; order?: string[]; searchable?: boolean }) {
   const [find, setFind] = useState('')
   const f = filter.value
@@ -43,14 +49,13 @@ function FacetList({ title, facet, label = (v) => v, order, searchable }: { titl
     .filter((v) => (n.has(v) || chosen.has(v)) && label(v).toLowerCase().includes(find.toLowerCase()))
   const flip = (v: string) => setFilter({ [facet]: chosen.has(v) ? f[facet].filter((x) => x !== v) : [...f[facet], v] })
   return (
-    <fieldset class="facet">
-      <legend>{title}</legend>
+    <Section title={title} chosen={chosen.size > 0 && `${chosen.size} chosen`}>
       {searchable && <input type="text" class="field" placeholder={`Find in ${title.toLowerCase()}`} aria-label={`Find in ${title.toLowerCase()}`} value={find} onInput={(e) => setFind(e.currentTarget.value)} />}
       <div class="options">
         {values.map((v) => <label key={v}><input type="checkbox" checked={chosen.has(v)} onChange={() => flip(v)} /><span>{label(v)}</span><small>{(n.get(v) ?? 0).toLocaleString('en-US')}</small></label>)}
         {!values.length && <p class="empty">Nothing to choose with the other filters set.</p>}
       </div>
-    </fieldset>
+    </Section>
   )
 }
 
@@ -74,20 +79,20 @@ export function FilterMenu() {
   return (
     <Menu id="filters" title="Filter projects" footer={footer}>
       <label class="num wide"><span>Contains these words</span><input class="field" type="text" value={f.q} placeholder="Title, description, filing number, tax lot or address" onInput={(e) => setFilter({ q: e.currentTarget.value })} /></label>
-      <fieldset class="facet"><legend>Category</legend>
+      <Section title="Category" chosen={`${enabled.value.size} of ${CATEGORIES.length}`}>
         <div class="options">{CATEGORIES.map((c) => <label key={c}><input type="checkbox" checked={enabled.value.has(c)} onChange={() => toggle(c)} /><span>{CATEGORY[c].label}</span><small>{c === 'permits' && permitState.value === 'loading' ? 'Loading…' : counts.value[c]?.toLocaleString('en-US') ?? ''}</small></label>)}</div>
-      </fieldset>
+      </Section>
       <FacetList title="Stage" facet="stages" label={(v) => STAGES[v as Stage] ?? v} order={Object.keys(STAGES)} />
       <FacetList title="Project type" facet="kinds" searchable />
       <FacetList title="Neighborhood" facet="districts" searchable />
-      <fieldset class="facet"><legend>Size</legend>
+      <Section title="Size" chosen={[f.minValue, f.maxValue, f.minUnits, f.minSqft].some((v) => v !== undefined) && 'In use'}>
         <div class="pair"><NumberField label="Value from ($)" k="minValue" step={100000} /><NumberField label="Value to ($)" k="maxValue" step={100000} /></div>
         <div class="pair"><NumberField label="Homes, at least" k="minUnits" /><NumberField label="Square feet, at least" k="minSqft" step={1000} /></div>
-      </fieldset>
-      <fieldset class="facet"><legend>Dates</legend>
+      </Section>
+      <Section title="Dates" chosen={[f.startFrom, f.startTo, f.finishFrom, f.finishTo].some((v) => v !== undefined) && 'In use'}>
         <div class="pair"><DateField label="Filed or started from" k="startFrom" /><DateField label="Filed or started to" k="startTo" /></div>
         <div class="pair"><NumberField label="Finishing from (year)" k="finishFrom" /><NumberField label="Finishing to (year)" k="finishTo" /></div>
-      </fieldset>
+      </Section>
       <FacetList title="Agency" facet="agencies" />
       <p class="note">A project that doesn’t list a value, size or date is left out when you filter on it.</p>
     </Menu>
