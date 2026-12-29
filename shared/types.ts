@@ -20,6 +20,9 @@ export interface Filing {
   url: string
 }
 
+/** Something that happened to a project on a date. */
+export interface Activity { date: string; text: string }
+
 export interface Project {
   id: string
   category: Category
@@ -53,6 +56,8 @@ export interface Project {
   image?: string
   contact?: { name?: string; phone?: string; email?: string }
   filings?: Filing[]
+  /** Newest first. Only for projects with city filings. */
+  activity?: Activity[]
   /** The first link is the primary "more information" link. */
   links: Link[]
   agency: string
@@ -62,7 +67,7 @@ export interface Project {
 export interface Snapshot { generatedAt: string; projects: Project[] }
 
 export interface SearchHit {
-  type: 'address' | 'taxlot' | 'project'
+  type: 'address' | 'taxlot' | 'intersection' | 'project'
   label: string
   detail?: string
   point?: LngLat

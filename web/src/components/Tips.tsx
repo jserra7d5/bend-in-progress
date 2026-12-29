@@ -17,7 +17,7 @@ export function TipsPage() {
     <Page id="tips" title="Map tips">
       <h3>Finding things</h3>
       <ul>
-        <Tip art={<Tool name="search" />} title="Look up a place or project">{small ? 'Tap Search, then type' : 'Type in the search box'}. An address, a tax lot number or a project name all work.</Tip>
+        <Tip art={<Tool name="search" />} title="Look up a place or project">{small ? 'Tap Search, then type' : 'Type in the search box'}. An address, a tax lot number or a project name all work. For an intersection, type both streets, like Wall & Greenwood. The spot you pick gets a big blue dot, and close in its lot gets a thick blue outline.</Tip>
         <Tip art={<Tool name="radius" />} title="See what’s near an address">Search for it, then choose a radius from 500 feet to 1 mile. The details list every project and count the tax lots inside, with a list to download.</Tip>
         <Tip art={<Tool name="target" />} title="Find where you are">{click} the target button below the zoom buttons. Your browser will ask before sharing your location.</Tip>
       </ul>

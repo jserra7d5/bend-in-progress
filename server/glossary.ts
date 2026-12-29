@@ -23,6 +23,27 @@ const EXPLAINERS: [RegExp, string][] = [
 ]
 export const explain = (type: string): string | undefined => EXPLAINERS.find(([re]) => re.test(type))?.[1]
 
+const PURPOSES: [RegExp, string][] = [
+  [/pre-application/i, 'An early idea talked over with city staff.'],
+  [/annexation/i, 'Asks to bring this land into the city limits.'],
+  [/middle housing/i, 'Splits the property so each home can be sold separately.'],
+  [/final plat/i, 'Records the final lot lines after a land division was approved.'],
+  [/replat|property line/i, 'Redraws existing lot lines.'],
+  [/subdivision/i, 'Divides the land into four or more lots.'],
+  [/partition/i, 'Divides the land into two or three lots.'],
+  [/variance|adjustment/i, 'Asks for an exception to a city standard.'],
+  [/waiver of public improvement/i, 'Asks not to build a street or sidewalk improvement the city normally requires.'],
+  [/conditional use/i, 'Asks to allow a use that needs the city’s special permission here.'],
+  [/modification of approval/i, 'Changes a plan the city already approved.'],
+  [/historic/i, 'Changes a historic building or a property in a historic district.'],
+  [/river design review/i, 'Work on land along the Deschutes River.'],
+  [/site plan no building/i, 'Site work, such as paving or landscaping, without a new building.'],
+  [/site plan new/i, 'New buildings or other development on the site.'],
+  [/site plan/i, 'Changes to the buildings or layout of a developed site.'],
+]
+/** One sentence on what an application asks for. */
+export const purpose = (type: string): string | undefined => PURPOSES.find(([re]) => re.test(type))?.[1]
+
 const PLAIN_KINDS: [RegExp, string][] = [
   [/whole house|owner-occupied rental/i, 'Short-term rental'],
   [/new structure-historic/i, 'New building in a historic district'],

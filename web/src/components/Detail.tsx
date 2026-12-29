@@ -13,7 +13,7 @@ function Stage({ p }: { p: Project }) {
       <ol>
         {p.steps.map((s, i) => <li key={s} class={i < p.step! ? 'done' : i === p.step ? 'now' : ''} aria-current={i === p.step ? 'step' : undefined}><span>{s}</span></li>)}
       </ol>
-      {p.status && p.status !== p.steps[p.step] && <p>City status: <b>{p.status}</b></p>}
+      {p.status && p.status !== p.steps[p.step] && <p>{p.agency === 'City of Bend' ? 'City' : 'Agency'} status: <b>{p.status}</b></p>}
       {p.percentComplete !== undefined && <p>The city’s dashboard lists it at <b>{p.percentComplete}% complete</b>.</p>}
     </div>
   )
@@ -58,13 +58,14 @@ export function Detail({ p }: { p: Project }) {
       {facts(p).length > 0 && <dl class="facts">{facts(p).map(([k, v]) => <div key={k} class={v.length > 26 ? 'wide' : ''}><dt>{k}</dt><dd class={v === 'Not listed' ? 'unlisted' : ''}>{v}</dd></div>)}</dl>}
       {p.category === 'plans' && <p class="source">These numbers come from summaries of city documents and haven’t been checked against the full text. Plans also change, so confirm them in the documents below. “Not listed” means we didn’t find a number, not that there is none.</p>}
       {first && <a class="primary" href={first.url} target="_blank" rel="noopener noreferrer"><span>{first.label}</span><Icon name="out" /></a>}
+      {p.summary && <div><h3>What’s planned</h3><p class="lines">{p.summary}</p></div>}
+      {p.activity && p.activity.length > 0 && <div><h3>Latest activity</h3><ul class="activity">{p.activity.map((a) => <li key={a.date + a.text}><time dateTime={a.date}>{when(a.date, true)}</time><span>{a.text}</span></li>)}</ul></div>}
       {p.explainer && <div class="explain"><h3>What a “{p.kind}” is</h3><p>{p.explainer}</p></div>}
-      {p.summary && <div><h3>What’s planned</h3><p>{p.summary}</p></div>}
       {rest.map((l) => <p key={l.url}><a href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a></p>)}
       {p.contact?.name && <div><h3>Who to ask</h3><p>{p.contact.name}{p.contact.phone && <><br /><a href={`tel:${p.contact.phone}`}>{p.contact.phone}</a></>}{p.contact.email && <><br /><a href={`mailto:${p.contact.email}`}>{p.contact.email}</a></>}</p></div>}
       {p.filings && p.filings.length > 0 && (
         <details class="filings">
-          <summary>{count(p.filings.length, 'city filing')}</summary>
+          <summary>{count(p.filings.length, p.agency === 'Deschutes County' ? 'county filing' : 'city filing')}</summary>
           <ul>{p.filings.map((f) => <li key={f.number}><a href={f.url} target="_blank" rel="noopener noreferrer">{f.number}</a><span>{f.type}</span><small>{f.status}{f.filed && `, filed ${when(f.filed, true)}`}</small></li>)}</ul>
         </details>
       )}

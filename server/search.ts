@@ -1,5 +1,6 @@
 import type { Project, SearchHit } from '../shared/types.ts'
 import { cleanAddress } from './lib/text.ts'
+import { type Corners, isIntersection } from './intersections.ts'
 import type { AddressRow } from './sources/city.ts'
 
 const ABBREVIATIONS: Record<string, string> = {
@@ -79,7 +80,8 @@ export function searchProjects(projects: Project[], q: string, limit: number): S
     .map(({ p }) => ({ type: 'project', label: p.title, detail: p.kind, point: p.point, projectId: p.id }))
 }
 
-export function search(q: string, index: SearchIndex, projects: Project[]): SearchHit[] {
+export function search(q: string, index: SearchIndex, projects: Project[], corners: Corners): SearchHit[] {
+  if (isIntersection(q)) return [...corners.search(q, 7), ...searchProjects(projects, q, 3)]
   const lot = asTaxlot(q)
   return [
     ...(lot ? index.taxlots(lot, 6) : []),

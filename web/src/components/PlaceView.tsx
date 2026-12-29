@@ -36,6 +36,7 @@ export function PlaceView() {
       <button type="button" class="back" onClick={closePlace}><Icon name="back" />Back to the list</button>
       <h2>{here.label}</h2>
       {here.parcelState === 'loading' && <p class="lot">Looking up the tax lot…</p>}
+      {here.parcelState === 'street' && <p class="lot">Street intersection</p>}
       {here.parcelState === 'none' && <p class="lot">No tax lot details for this spot.</p>}
       {parcel && (
         <>

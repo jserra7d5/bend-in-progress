@@ -1,7 +1,7 @@
 import { effect } from '@preact/signals'
 import type * as maplibregl from 'maplibre-gl'
 import { AREA_LAYERS } from '../../shared/layers.ts'
-import { AREA_DRAW, areaNames, BUFFER_COLOR, districtNames, labelPoints, layerData, LAYER_STYLE, LOT_LABEL_ZOOMS, LOT_NUMBER_ZOOM, LOT_TEXT, LOT_ZOOM, lotNumbers, mainStreets, NOTHING, openArea, PLAN_NAME_ZOOM, planNames, zoomToLots } from './layers.ts'
+import { AREA_DRAW, areaNames, BUFFER_COLOR, districtNames, labelPoints, layerData, LAYER_STYLE, PLACE_COLOR, LOT_LABEL_ZOOMS, LOT_NUMBER_ZOOM, LOT_TEXT, LOT_ZOOM, lotNumbers, mainStreets, NOTHING, openArea, PLAN_NAME_ZOOM, planNames, zoomToLots } from './layers.ts'
 import * as S from './state.ts'
 
 type Paint<T extends maplibregl.LayerSpecification['type']> = Extract<maplibregl.LayerSpecification, { type: T }>['paint']
@@ -45,9 +45,9 @@ export function addReferenceLayers(map: maplibregl.Map, firstLabel: string | und
 
   line('radius-edge', 'radius', { 'line-color': '#fff', 'line-width': 9 })
   line('radius-line', 'radius', { 'line-color': BUFFER_COLOR, 'line-width': 5 })
-  map.addLayer({ id: 'parcel-fill', type: 'fill', source: 'parcel', paint: { 'fill-color': LAYER_STYLE.lots.color, 'fill-opacity': 0.4 } }, firstLabel)
-  line('parcel-edge', 'parcel', { 'line-color': '#fff', 'line-width': 8 })
-  line('parcel-line', 'parcel', { 'line-color': LAYER_STYLE.lots.color, 'line-width': 4.5 })
+  map.addLayer({ id: 'parcel-fill', type: 'fill', source: 'parcel', paint: { 'fill-color': PLACE_COLOR, 'fill-opacity': 0.22 } }, firstLabel)
+  line('parcel-edge', 'parcel', { 'line-color': '#fff', 'line-width': byZoom(12, 5, 16, 13) })
+  line('parcel-line', 'parcel', { 'line-color': PLACE_COLOR, 'line-width': byZoom(12, 3, 16, 8) })
 
   // The basemap has almost no street names this far out, so the city's own list fills in until it does.
   map.addLayer({

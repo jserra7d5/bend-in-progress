@@ -4,7 +4,9 @@ import { milesBetween } from '../../shared/geo.ts'
 import { LAYERS, type LayerId } from '../../shared/layers.ts'
 import type { Category, LngLat, Parcel, Project, SearchHit, Snapshot } from '../../shared/types.ts'
 
-export interface Place { label: string; point: LngLat; taxlot?: string; parcel?: Parcel; parcelState: 'loading' | 'ready' | 'none' }
+export interface Place { label: string; point: LngLat; taxlot?: string; parcel?: Parcel; 
+  /** A street corner has no lot of its own. */
+  parcelState: 'loading' | 'ready' | 'none' | 'street' }
 export type Bounds = [LngLat, LngLat]
 export type SheetSnap = 'peek' | 'half' | 'full'
 
@@ -36,7 +38,7 @@ export const viewBounds = signal<Bounds | null>(null)
 export const zoom = signal(11)
 const asked = new URL(location.href).searchParams
 /** In the order of LAYERS, so an unchanged map keeps a short address. */
-const DEFAULT_LAYERS = 'streets,lots,districts,city-limits,ugb'
+const DEFAULT_LAYERS = 'streets,lots,districts,city-limits,ugb,places'
 export const PHOTO_YEARS = [2004, 2013, 2019, 2022, 2026] as const
 export type PhotoYear = (typeof PHOTO_YEARS)[number]
 /** Projects are named on the map from this close in. */
@@ -194,9 +196,10 @@ effect(() => {
 export function closePlace(): void { place.value = null }
 
 /** Show an address, lot or clicked spot, then fill in the lot outline when it arrives. */
-export async function showPlace(at: { label?: string; point: LngLat; taxlot?: string }): Promise<void> {
-  const next: Place = { label: at.label ?? 'This spot', point: at.point, taxlot: at.taxlot, parcelState: 'loading' }
+export async function showPlace(at: { label?: string; point: LngLat; taxlot?: string; corner?: boolean }): Promise<void> {
+  const next: Place = { label: at.label ?? 'This spot', point: at.point, taxlot: at.taxlot, parcelState: at.corner ? 'street' : 'loading' }
   batch(() => { select(null); selectedArea.value = null; place.value = next; if (sideways.matches) tuckBars(); else showList() })
+  if (at.corner) return
   const query = at.taxlot ? `taxlot=${encodeURIComponent(at.taxlot)}` : `lng=${at.point[0]}&lat=${at.point[1]}`
   const parcel = await fetchJson<Parcel>(`/api/parcel?${query}`).catch(() => undefined)
   if (place.value !== next) return
@@ -206,7 +209,7 @@ export async function showPlace(at: { label?: string; point: LngLat; taxlot?: st
 export const runSearch = (q: string, signal: AbortSignal): Promise<SearchHit[]> => fetchJson(`/api/search?q=${encodeURIComponent(q)}`, signal)
 
 export async function chooseHit(hit: SearchHit): Promise<void> {
-  if (hit.type !== 'project') { if (hit.point) await showPlace({ label: hit.label, point: hit.point, taxlot: hit.taxlot }); return }
+  if (hit.type !== 'project') { if (hit.point) await showPlace({ label: hit.label, point: hit.point, taxlot: hit.taxlot, corner: hit.type === 'intersection' }); return }
   if (!hit.projectId) return
   if (!byId.value.has(hit.projectId)) await loadPermits()
   place.value = null

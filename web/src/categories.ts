@@ -38,7 +38,7 @@ export const CATEGORY: Record<Category, CategoryInfo> = {
     glyph: 'M12 2.500S5 10.500 5 15a7 7 0 0 0 14 0c0-4.500-7-12.500-7-12.500z',
   },
   permits: {
-    label: 'Smaller permits', hint: 'New homes, remodels, signs and paperwork', color: '#85683a',
+    label: 'Smaller permits', hint: 'New homes, ADUs, remodels, signs and paperwork', color: '#85683a',
     glyph: 'M12 3 2.500 11.500H5V21h5v-6h4v6h5v-9.500h2.500z',
   },
   cameras: {

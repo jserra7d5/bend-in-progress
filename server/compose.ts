@@ -1,19 +1,24 @@
 import { districtAt } from '../shared/filter.ts'
 import { anchor, inPolygon, milesBetween, vertices } from '../shared/geo.ts'
+import { composeOdot, composeParkPlans, composeRoads, dollars, PARK_STEPS, ROAD_STEPS } from './agency-projects.ts'
 import type { Category, Filing, Link, LngLat, Project } from '../shared/types.ts'
+import { activity, buildings, describe, siteFinder, type Site } from './story.ts'
+import { plainZoning } from './parcel.ts'
 import { masterPlans } from './growth.ts'
 import { explain, isMinorPlanning, plainKind } from './glossary.ts'
-import { clip, cleanAddress, cleanPermitText, decodeEntities, safeUrl, tenantName, titleCase, unshout } from './lib/text.ts'
-import type { BondRow, CapitalRow, CityPage, ClosureRow, District, PermitRow, PlanningRow, PublicLot, PublicOwner, SchoolSite } from './sources/city.ts'
+import { clip, cleanAddress, decodeEntities, safeUrl, tenantName, titleCase, unshout } from './lib/text.ts'
+import type { ApprovalRow, BondRow, CapitalRow, CityPage, ClosureRow, District, LotRow, PermitRow, PlanningRow, PublicLot, PublicOwner, SchoolSite, ZoneRow } from './sources/city.ts'
+import type { CountyRow, RoadRow } from './sources/county.ts'
 import type { ApplicationRow, PlanAreaRow } from './sources/growth.ts'
 import type { ParkRow } from './sources/parks.ts'
-import type { CameraRow, HighwayRow } from './sources/state.ts'
+import type { CameraRow, HighwayRow, OdotRow } from './sources/state.ts'
 
 export interface Raw {
-  planning: PlanningRow[]; permits: PermitRow[]; publicLots: PublicLot[]; schoolSites: SchoolSite[]; districts: District[]
+  planning: PlanningRow[]; approvals: ApprovalRow[]; lots: LotRow[]; zoning: ZoneRow[]; permits: PermitRow[]; publicLots: PublicLot[]; schoolSites: SchoolSite[]; districts: District[]
   capital: CapitalRow[]; bond: BondRow[]; cityPages: CityPage[]; closures: ClosureRow[]
   parks: ParkRow[]; cameras: CameraRow[]; highway: HighwayRow[]
-  planAreas: PlanAreaRow[]; planApplications: ApplicationRow[]
+  planAreas: PlanAreaRow[]; planApplications: ApplicationRow[]; countyFilings: CountyRow[]
+  countyRoads: RoadRow[]; odotProjects: OdotRow[]
 }
 
 export const CITY_PROJECTS_URL = 'https://bendoregon.gov/city-projects'
@@ -27,12 +32,17 @@ export function compose(raw: Raw): Project[] {
   const filings = attachPlanFilings(plans, composeFilings(raw))
   const parks = raw.parks.map((p) => composePark(p, filings))
   const absorbed = new Set(parks.flatMap((p) => p.filings?.map((f) => f.number) ?? []))
+  const capital = composeCapital(raw.capital, raw.bond, raw.cityPages)
   const projects = [
-    ...composeCapital(raw.capital, raw.bond, raw.cityPages),
+    ...capital,
     ...composeHighway(raw.highway),
+    ...composeOdot(raw.odotProjects, capital),
+    ...composeRoads(raw.countyRoads),
     ...plans,
     ...parks,
+    ...composeParkPlans(raw.parks.map((p) => p.title)),
     ...filings.filter((p) => !(p.category === 'parks' && p.filings!.some((f) => absorbed.has(f.number)))),
+    ...raw.countyFilings.map(composeCounty),
     ...raw.closures.map(composeClosure).filter((p) => p !== undefined),
     ...raw.cameras.map(composeCamera),
   ]
@@ -63,7 +73,13 @@ const planningStep = (r: PlanningRow): number =>
   /pre-application/i.test(r.type) || /pre-application/i.test(r.status) ? 0 : /^approved/i.test(r.status) ? 2 : 1
 const permitIssued = (r: PermitRow): boolean => /issued$|issued\)$|\(s\) issued/i.test(r.status) || /^issued/i.test(r.status)
 
-export function composeFilings(raw: Pick<Raw, 'planning' | 'permits' | 'publicLots' | 'schoolSites'>): Project[] {
+/** What a filing's own group of rows doesn't hold: the land, and earlier approvals. */
+interface Background { siteOf: (taxlots: string[], point: LngLat) => Site; past: Map<number, ApprovalRow[]>; approvals: Map<string, ApprovalRow>; today: string }
+
+export function composeFilings(raw: Pick<Raw, 'planning' | 'permits' | 'publicLots' | 'schoolSites'> & Partial<Pick<Raw, 'approvals' | 'lots' | 'zoning'>>, today = new Date().toISOString().slice(0, 10)): Project[] {
+  const past = new Map<number, ApprovalRow[]>()
+  for (const a of raw.approvals ?? []) past.set(a.group, [...(past.get(a.group) ?? []), a])
+  const background: Background = { past, today, approvals: new Map(raw.approvals?.map((a) => [a.number, a])), siteOf: siteFinder(raw.lots ?? [], raw.zoning ?? [], plainZoning) }
   const lotOwner = new Map(raw.publicLots.map((l) => [l.taxlot, l.owner]))
   const groups = new Map<string, { planning: PlanningRow[]; permits: PermitRow[] }>()
   const group = (key: string) => {
@@ -84,17 +100,18 @@ export function composeFilings(raw: Pick<Raw, 'planning' | 'permits' | 'publicLo
     }
     group(key).permits.push(r)
   }
-  return [...groups].map(([key, g]) => composeGroup(key, g.planning, g.permits, lotOwner, raw.schoolSites))
+  return [...groups].map(([key, g]) => composeGroup(key, g.planning, g.permits, lotOwner, raw.schoolSites, background))
 }
 
-function composeGroup(key: string, planning: PlanningRow[], permits: PermitRow[], lotOwner: Map<string, PublicOwner>, sites: SchoolSite[]): Project {
+function composeGroup(key: string, planning: PlanningRow[], permits: PermitRow[], lotOwner: Map<string, PublicOwner>, sites: SchoolSite[], background: Background): Project {
   const plan = [...planning].sort((a, b) => Number(isMinorPlanning(a.type)) - Number(isMinorPlanning(b.type)) || (b.filed ?? '').localeCompare(a.filed ?? ''))[0]
   const work = permits.filter((p) => BUILDING_WORK.test(p.type))
   const permit = [...permits].sort((a, b) => Number(BUILDING_WORK.test(b.type)) - Number(BUILDING_WORK.test(a.type)) || (b.value ?? 0) - (a.value ?? 0))[0]
   const lead = plan ?? permit!
   // Clones repeat a valuation, separate buildings don't, so add up the distinct ones.
   const value = [...new Set(work.map((p) => p.value ?? 0))].reduce((a, b) => a + b, 0) || undefined
-  const units = Math.max(0, ...permits.map((p) => p.units ?? 0), ...planning.map((p) => p.units ?? 0)) || undefined
+  const newHomes = buildings(work).reduce((n, p) => n + (p.units ?? 0), 0)
+  const units = Math.max(newHomes, ...permits.map((p) => p.units ?? 0), ...planning.map((p) => p.units ?? 0)) || undefined
   // Permits carry today's owner; the lot table is older, so it only decides when there is no permit.
   const landOwner = permits.length ? permits.find((p) => p.owner)?.owner : planning.map((r) => lotOwner.get(r.taxlot ?? '')).find(Boolean)
   const owner = landOwner && !HOUSING.test([permit && permitKind(permit), ...planning.map((r) => r.title)].join(' ')) ? landOwner : undefined
@@ -118,23 +135,29 @@ function composeGroup(key: string, planning: PlanningRow[], permits: PermitRow[]
     ...planning.map((r) => ({ number: r.number, type: r.type, status: r.status, filed: r.filed, url: filingUrl('Planning', r.number) })),
     ...permits.map((r) => ({ number: r.number, type: r.type, status: r.status, filed: r.filed, url: filingUrl('Permit', r.number) })),
   ].sort((a, b) => (b.filed ?? '').localeCompare(a.filed ?? ''))
-  const text = permit ? cleanPermitText(permit.text) : ''
   const taxlots = [...new Set([...planning, ...permits].map((r) => r.taxlot).filter((t) => t !== null && /^\d/.test(t)))] as string[]
   const links: Link[] = [
     ...(plan ? [{ label: 'See this application on the City of Bend website', url: filingUrl('Planning', plan.number) }] : []),
     ...(permit ? [{ label: 'See this building permit on the City of Bend website', url: filingUrl('Permit', permit.number) }] : []),
   ]
 
+  const title = place ? `${place}: ${(plan && planTitle(plan)) ?? lowerFirst(kind)}`
+    : (building && tenantName(building.text)) ?? (plan && planTitle(plan)) ?? tenantName(permit?.text) ?? (address ? `${kind} at ${address}` : kind)
+  const sqft = permit && BUILDING_WORK.test(permit.type) && (permit.sqft ?? 0) >= 100 ? permit.sqft! : undefined
+  const current = new Set(planning.map((r) => r.number))
+  const past = [...new Set([...planning, ...permits].map((r) => r.group))].flatMap((g) => background.past.get(g) ?? []).filter((a) => !current.has(a.number))
+  const routine = category === 'permits'
+
   return {
     id: key, category, kind, taxlots: taxlots.length ? taxlots : undefined, point: lead.point, address,
-    title: place ? `${place}: ${(plan && planTitle(plan)) ?? lowerFirst(kind)}`
-      : (building && tenantName(building.text)) ?? (plan && planTitle(plan)) ?? tenantName(permit?.text) ?? (address ? `${kind} at ${address}` : kind),
-    summary: text ? clip(text, 420) : undefined,
+    title,
+    summary: describe({ building: work.length || !plan ? permit && permitKind(permit, owner) : undefined, title, homes: units && units > 1 ? units : undefined, sqft, planning, past, work, permit, approvals: background.approvals, site: routine ? { lots: 0 } : background.siteOf(taxlots, lead.point) }, background.today),
+    activity: activity([...planning, ...past], permits, (p) => permitKind(p, owner), title, background.today, routine ? 2 : 5),
     explainer: plan && !building ? explain(plan.type) : undefined,
     steps: step === undefined ? undefined : usesLandSteps ? LAND_USE_STEPS : PERMIT_STEPS, step,
     status: permit && step !== undefined && step >= (usesLandSteps ? 3 : 0) ? permit.status : lead.status,
     start: [...planning, ...permits].map((r) => r.filed).filter((d) => d !== undefined).sort()[0],
-    budget: value, units, sqft: permit && BUILDING_WORK.test(permit.type) && (permit.sqft ?? 0) >= 100 ? permit.sqft! : undefined,
+    budget: value, units, sqft,
     filings, agency: 'City of Bend',
     links,
   }
@@ -157,6 +180,7 @@ function permitKind(p: PermitRow, owner?: PublicOwner): string {
     if (/addition/i.test(p.type)) return 'Building addition'
     if (/renovation/i.test(p.type)) return 'Remodel'
   }
+  if (/accessory dwelling/i.test(p.use ?? '') && BUILDING_WORK.test(p.type) && !/demolition/i.test(p.type)) return 'Accessory dwelling unit (ADU)'
   const use = /multifamily/i.test(p.use ?? '') ? 'apartment building' : /single|duplex|residential|dwelling|town/i.test(p.use ?? '') ? 'home' : /commercial|industrial/i.test(p.use ?? '') ? 'commercial building' : 'building'
   if (/new construction/i.test(p.type)) return `New ${use}`
   if (/addition/i.test(p.type)) return `Addition to a ${use}`.replace('a apartment', 'an apartment')
@@ -165,10 +189,10 @@ function permitKind(p: PermitRow, owner?: PublicOwner): string {
   return `${p.type} permit`.replace(/permit permit$/i, 'permit')
 }
 
-function planTitle(p: PlanningRow): string | undefined {
+function planTitle(p: Pick<PlanningRow, 'title' | 'type'>): string | undefined {
   const t = p.title?.replace(/\s+/g, ' ')
     .replace(/^(modification of approval|type i+ [\w/ ]*application for|site plan review for)\s*[-–:]?\s*/i, '')
-    .replace(/\s*[-–,]?\s*\bPL[A-Z]{2,}\d{6,}\b/g, '').replace(/[\s–-]+$/, '').trim()
+    .replace(/\s*[-–,]?\s*\bPL[A-Z]{2,}\d{6,}\b/g, '').replace(/\(\s*\)/g, '').replace(/[\s–-]+$/, '').trim()
     .replace(/^[a-z]/, (c) => c.toUpperCase())
   // Some rows just repeat the application type or cite another file number.
   if (!t || t.length < 4 || t.toLowerCase() === p.type.toLowerCase()) return undefined
@@ -179,7 +203,6 @@ const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1)
 
 // ---------------------------------------------------------------- city capital projects
 
-const CAPITAL_STEPS = ['Planning', 'Design', 'Construction', 'Finished']
 const CAPITAL_STEP: Record<string, number> = { planning: 0, pending: 0, design: 1, construction: 2, warranty: 3, completed: 3, complete: 3 }
 const UTILITY_KIND: Record<string, string> = {
   WaterDistribution: 'Water line project', WaterTransmission: 'Water line project', WaterProduction: 'Water supply project',
@@ -220,7 +243,7 @@ function capitalProject(c: CapitalRow | undefined, b: BondRow | undefined, pages
     id: `city-${c?.code ?? b?.code ?? slugify(name)}`, category: transport ? 'transportation' : 'utilities', title: name,
     kind: transport ? (b ? 'Voter-approved street project' : 'Street project') : UTILITY_KIND[c?.type ?? ''] ?? 'City project',
     summary: text ? clip(text, 600) : undefined, point, shape,
-    steps: step === undefined ? undefined : CAPITAL_STEPS, step, status: c?.phase ?? b?.status,
+    steps: step === undefined ? undefined : ROAD_STEPS, step, status: c?.phase ?? b?.status,
     start: b?.start ?? c?.start, finish: b?.finish ?? c?.finish,
     budget: b?.budget ?? undefined, percentComplete: step !== undefined && step < 3 ? b?.percent ?? undefined : undefined,
     contact, agency: 'City of Bend', updated: page?.updated,
@@ -282,19 +305,28 @@ function composeHighway(rows: HighwayRow[]): Project[] {
   })
 }
 
-const PARK_STEPS = ['Planning', 'Design', 'Permitting', 'Construction', 'Open']
+/** The county decides what is built outside Bend's boundary. Its status is one word, so there are no stages to show. */
+export function composeCounty(r: CountyRow): Project {
+  const kind = `County ${r.type.toLowerCase()} application`, title = planTitle(r)
+  return {
+    id: `county-${r.number}`, category: r.owner, kind, title: !title ? `${r.place}: ${kind.toLowerCase()}` : title.toLowerCase().includes(r.place.toLowerCase()) ? title : `${r.place}: ${title}`,
+    explainer: explain(r.type)?.replace(/\bcity\b/g, 'county'), address: cleanAddress(r.address?.replace(/\s+(\w+),\s*OR\b.*$/i, '')), taxlots: [r.taxlot], point: r.point,
+    status: unshout(r.status).replace(/(?<=\w )[A-Z](?=[a-z])/g, (c) => c.toLowerCase()), start: r.filed,
+    filings: [{ number: r.number, type: r.type, status: r.status, filed: r.filed, url: r.url }],
+    agency: 'Deschutes County', links: [{ label: 'See this application on the state’s permit website', url: r.url }],
+  }
+}
 
 function composePark(p: ParkRow, filings: Project[]): Project {
   const nearby = filings.filter((f) => f.category === 'parks' && milesBetween(f.point, p.point) < 0.3)
   const open = /(complete|now open)!?$/i.test(p.title)
   const phase = open ? 4 : p.phase
-  const dollars = p.funding?.match(/^\$?\s*([\d.,]+)\s*(million)?/i)
-  const amount = dollars ? Number(dollars[1]!.replace(/,/g, '')) * (dollars[2] ? 1e6 : 1) : NaN
   return {
     id: `park-${p.slug}`, category: 'parks', title: p.title.replace(/\s+–\s+(under construction|complete|now open)!?$/i, ''),
-    kind: p.trail ? 'Trail project' : 'Park project', summary: p.text ? clip(p.text, 600) : undefined, address: p.address, point: p.point,
+    kind: p.trail ? 'Trail project' : 'Park project', summary: p.text, address: p.address, point: p.point,
     steps: phase === undefined ? undefined : PARK_STEPS, step: phase, status: phase === undefined ? undefined : PARK_STEPS[phase],
-    finish: open ? undefined : p.finish, budget: amount > 0 ? amount : undefined, filings: nearby.flatMap((f) => f.filings ?? []),
+    finish: open ? undefined : p.finish, budget: dollars(p.funding), filings: nearby.flatMap((f) => f.filings ?? []),
+    activity: nearby.flatMap((f) => f.activity ?? []).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5),
     agency: 'Bend Park & Recreation District', links: [{ label: 'Read more on the parks district website', url: p.url }],
   }
 }

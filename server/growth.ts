@@ -1,8 +1,10 @@
 import type { Geometry, Position } from 'geojson'
-import { anchor, bounds, vertices } from '../shared/geo.ts'
+import { anchor, bounds, shapeAcres, vertices } from '../shared/geo.ts'
 import type { AreaInfo, Link, Project } from '../shared/types.ts'
 import { datasetPage } from './lib/arcgis.ts'
+import { cleanAddress } from './lib/text.ts'
 import { PLAN_FIGURES, type PlanFigures } from './plan-figures.ts'
+import type { PlaceRow } from './sources/county.ts'
 import type { ApplicationRow, BoundaryRow, ExpansionRow, PlanAreaRow } from './sources/growth.ts'
 
 /** Turns raw growth rows into named, plainly described map areas, and master plan rows into projects. */
@@ -29,6 +31,24 @@ export const expansionAreas = (rows: ExpansionRow[]): Area[] => rows.map((r) => 
   return { shape: r.shape, info: {
     id: slug(name), name, label: acres(r.acres), status: 'UGB expansion area', text: 'This land has already been added to Bend’s urban growth boundary, so it can be annexed and built on once it is planned.', facts,
     links: [{ label: 'City data on expansion areas', url: datasetPage('6b476dbcc7504e95a0208dbb6eb7ae60') }],
+  } }
+})
+
+/** Pages the parks district has for its parks outside the boundary. */
+const PARK_PAGES: Record<string, string> = {
+  'big-sky-park-sports-complex': 'big-sky-park-luke-damon-sports-complex', 'riley-ranch-nature-reserve': 'riley-ranch-nature-reserve', 'tillicum-park-chase-ranch': 'tillicum-parkchase-ranch',
+}
+
+export const outsidePlaces = (rows: PlaceRow[]): Area[] => rows.map((r) => {
+  const id = slug(r.name), park = r.owner === 'parks', page = PARK_PAGES[id]
+  return { shape: r.shape, info: {
+    id, name: r.name, label: park ? 'Park' : 'School', status: park ? 'Park land outside the urban growth boundary' : 'School outside the urban growth boundary',
+    text: `${park ? 'Bend Park & Recreation District land' : 'A school'} just outside Bend’s urban growth boundary, where Deschutes County reviews what is built. This is the place itself. If a project is planned here, it has its own pin.`,
+    facts: [...(r.address ? [['Address', cleanAddress(r.address)!] as [string, string]] : []), ['Size', acres(shapeAcres(r.shape))]],
+    links: [
+      ...(page ? [{ label: 'This park on the parks district website', url: `https://www.bendparksandrec.org/park/${page}/` }] : []),
+      { label: park ? 'County data on parks' : 'County data on schools', url: datasetPage(park ? '8b9b22501a2d4d70b8f1b0d61c2277ae' : '957966e7232947798f3701a47c266688') },
+    ],
   } }
 })
 

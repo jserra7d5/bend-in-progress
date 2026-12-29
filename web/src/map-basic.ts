@@ -7,7 +7,7 @@ import { AREA_LAYERS } from '../../shared/layers.ts'
 import type { LngLat, Project } from '../../shared/types.ts'
 import { CATEGORY } from './categories.ts'
 import { radiusLabel } from './format.ts'
-import { AREA_DRAW, areaAt, areaNames, BUFFER_COLOR, districtNames, labelPoints, layerData, LAYER_STYLE, LOT_ZOOM, lotsShown, openArea, plainMap, PLAN_NAME_ZOOM, planNames, zoomToLots } from './layers.ts'
+import { AREA_DRAW, areaAt, areaNames, BUFFER_COLOR, districtNames, labelPoints, layerData, LAYER_STYLE, LOT_ZOOM, PLACE_COLOR, PLACE_OUTLINE_ZOOM, lotsShown, openArea, plainMap, PLAN_NAME_ZOOM, planNames, zoomToLots } from './layers.ts'
 import { circleAround, CITY_VIEW, covered, IMAGERY, openingPadding, padding, PHOTO_OPACITY, TILES } from './map.ts'
 import * as S from './state.ts'
 
@@ -30,6 +30,11 @@ export function createBasicMap(container: HTMLElement): () => void {
   // Reference layers sit under the projects; their names sit on top and ignore the mouse.
   map.createPane('areas').style.zIndex = '350'
   map.createPane('names').style.cssText += 'z-index:450;pointer-events:none'
+  // Over the lot lines, under the names.
+  map.createPane('spot-lines').style.cssText += 'z-index:420;pointer-events:none'
+  const spotLines = L.svg({ pane: 'spot-lines' })
+  // Leaflet draws its pins at 600.
+  map.createPane('spot').style.cssText += 'z-index:620;pointer-events:none'
   const areas = L.canvas({ pane: 'areas' })
   plainMap.value = true
   const projects = L.layerGroup().addTo(map), overlay = L.layerGroup().addTo(map)
@@ -69,9 +74,9 @@ export function createBasicMap(container: HTMLElement): () => void {
   }
 
   /** A coloured line on a wider contrasting one, readable on the map and on photos. */
-  const outline = (shape: Parameters<typeof L.geoJSON>[0], color: string, weight: number, edge: string, edgeWeight: number, fill = 0, dash?: string) => [
-    L.geoJSON(shape, { interactive: false, pane: 'areas', style: { renderer: areas, color: edge, weight: edgeWeight, opacity: 1, fill: false } }),
-    L.geoJSON(shape, { interactive: false, pane: 'areas', style: { renderer: areas, color, weight, opacity: 1, dashArray: dash, lineCap: dash ? 'butt' : 'round', fill: fill > 0, fillColor: color, fillOpacity: fill } }),
+  const outline = (shape: Parameters<typeof L.geoJSON>[0], color: string, weight: number, edge: string, edgeWeight: number, fill = 0, dash?: string, pane = 'areas', renderer: L.Renderer = areas) => [
+    L.geoJSON(shape, { interactive: false, pane, style: { renderer, color: edge, weight: edgeWeight, opacity: 1, fill: false } }),
+    L.geoJSON(shape, { interactive: false, pane, style: { renderer, color, weight, opacity: 1, dashArray: dash, lineCap: dash ? 'butt' : 'round', fill: fill > 0, fillColor: color, fillOpacity: fill } }),
   ]
   const label = (at: L.LatLngTuple, text: string, kind: string, turn = 0) => {
     const el = document.createElement('span')
@@ -153,7 +158,9 @@ export function createBasicMap(container: HTMLElement): () => void {
         outline(ring, BUFFER_COLOR, 5, '#fff', 9, 0.26).forEach((l) => l.addTo(overlay))
         label(flip(vertices(ring.geometry)[16]!), radiusLabel(S.radius.value), 'buffer').addTo(overlay)
       }
-      if (here?.parcel) outline(here.parcel.shape, LAYER_STYLE.lots.color, 4, '#fff', 7, 0.4).forEach((l) => l.addTo(overlay))
+      const close = S.zoom.value >= PLACE_OUTLINE_ZOOM
+      if (here?.parcel) outline(here.parcel.shape, PLACE_COLOR, close ? 8 : 3, '#fff', close ? 13 : 5, 0.22, undefined, 'spot-lines', spotLines).forEach((l) => l.addTo(overlay))
+      if (here && !(close && here.parcel)) L.circleMarker(flip(here.point), { interactive: false, pane: 'spot', radius: 15, color: '#fff', weight: 4, fillColor: PLACE_COLOR, fillOpacity: 1 }).addTo(overlay)
       const key = here ? `${here.point.join()}|${S.radius.value}` : ''
       if (ring && key !== lastPlace) fit(bounds(vertices(ring.geometry))!)
       lastPlace = key

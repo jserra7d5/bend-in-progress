@@ -8,7 +8,7 @@ export const decodeEntities = (s: string): string =>
   })
 
 export const stripHtml = (html: string): string =>
-  decodeEntities(html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
+  decodeEntities(html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').replace(/ (?=[.,;:!?)])/g, '').trim()
 
 const KEEP_UPPER = /^(N|S|E|W|NE|NW|SE|SW|US|II|III|IV|LLC|ADU|EV|HVAC|ADA|SF|OSU|COCC|BPRD|ROW|TI|RV|HOA|[A-Z]\d+)$/
 
@@ -38,13 +38,16 @@ export function cleanAddress(raw: string | null | undefined): string | undefined
 export function cleanPermitText(raw: string | null | undefined): string {
   if (!raw) return ''
   const s = raw.replace(/\r/g, '')
-    .replace(/\*+[^*\n]*\*+[ \t]*(?:[A-Z]{2,3}\b)?/gi, ' ')
+    .replace(/\*+(?!\s*revis)[^*\n]*\*+[ \t]*(?:[A-Z]{2,3}\b)?/gi, ' ')
+    .replace(/\*+\s*(revis[^*\n]*?)[ .]*\*+/gi, ' $1. ').replace(/\*+/g, ' ')
+    .replace(/\bPR[A-Z]{2,4}\d{6,}\b/gi, ' ')
     .replace(/^\s*tech\s*:[^\n]*$/gim, ' ')
     .replace(/^\s*\**\s*no (open|expired|conditions?)[^\n]*$/gim, ' ')
     .replace(/^\s*(tenant|project)\s*:[^\n]*\n/i, '')
+    .replace(/\b(cob )?water \((water )?meter[^)]*\)|\b(needs|verify|route to|\w+ to) addressing\b( at issuance)?|\bdemo permit (required, )?condition added\b|\bplans reviewed under this permit\b|\bspecial inspection required[^.]*|\bconditions(?=\.?\s*$)|\bconditions (entered|added)( \w+)?|\bnothing expired\b/gi, ' ')
     .replace(/\bsee map for location\b\.?/gi, ' ')
     .replace(/\s+(pe|tech)\s*:\s*[\w ]{2,30}$/i, '')
-    .replace(/\s+/g, ' ').trim()
+    .replace(/\s+/g, ' ').replace(/ (?=[.,;])/g, '').replace(/([.,;])[.,;\s]*(?=[.,;])/g, '').replace(/^[\s.,;-]+|[\s,;-]+$/g, '')
   return unshout(s)
 }
 

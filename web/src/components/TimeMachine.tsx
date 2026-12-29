@@ -21,7 +21,7 @@ export function TimeMachine() {
   const year = imagery.value, tucked = !basemapOut.value
   return (
     <div class={`time ${tucked ? 'tucked' : ''}`} inert={tucked}>
-      <button type="button" class="base" aria-pressed={year === null} onClick={() => pick(null)}><Icon name="map" />Map</button>
+      <button type="button" class="base" aria-pressed={year === null} onClick={() => pick(null)}><span><Icon name="map" />Map</span></button>
       <div class="photos" role="group" aria-labelledby="photos-title">
         <p id="photos-title" aria-live="polite"><Icon name="camera" size={17} />{year === null ? 'Aerial photos by year' : `Aerial photo from ${year}`}</p>
         <div>

@@ -81,6 +81,7 @@ dt { font-size: 14px; color: var(--muted); } dd { font-size: 18px; font-weight: 
 .primary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 10px 16px; border-radius: var(--r); background: var(--pine); color: #fff; font-weight: 620; text-decoration: none; }
 .primary:hover { background: #28524a; } .primary svg { flex: none; }
 .explain { background: var(--wash); border-radius: var(--r); padding: 13px 15px; }
+.lines { white-space: pre-line; } .activity li { display: grid; grid-template-columns: 104px 1fr; gap: 10px; padding: 5px 0; line-height: 1.35; } .activity time { color: var(--muted); font-size: 14px; }
 .filings li { padding: 9px 0; border-top: 1px solid var(--line); display: grid; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; } .detail .actions { margin: 0; }
 .quiet { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #b9c3bc; border-radius: var(--r); font-weight: 600; background: #fff; } .quiet:hover { background: var(--wash); }
@@ -92,7 +93,8 @@ dt { font-size: 14px; color: var(--muted); } dd { font-size: 18px; font-weight: 
 
 .time { position: fixed; z-index: 2; bottom: 16px; left: calc(var(--left) + (100vw - var(--left)) / 2); translate: -50%; display: flex; align-items: stretch; gap: 4px; background: #fff; border-radius: 12px; padding: 5px; box-shadow: 0 3px 16px #17221e40; font-variant-numeric: tabular-nums; }
 .time button { min-width: 44px; height: 42px; padding: 0 12px; border-radius: 8px; text-align: center; } .time button:not([aria-pressed=true]):hover { background: var(--wash); } .time .play { display: grid; place-items: center; }
-.time .base { height: auto; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 0 15px; font-weight: 620; }
+/* The button centers its one child by itself, which every browser does alike; laying out the button itself does not. */
+.time .base { height: auto; margin: 0; padding: 0 15px; font-weight: 620; } .base span { display: inline-grid; justify-items: center; gap: 6px; line-height: 1; vertical-align: middle; }
 .photos { border-left: 1px solid var(--line); padding-left: 5px; } .photos p { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 3px 0 1px; font-size: 15px; font-weight: 680; } .photos > div { display: flex; }
 
 /* Not quite solid: Chrome leaves the map blank below a solid box that scrolls. */
@@ -122,7 +124,7 @@ dt { font-size: 14px; color: var(--muted); } dd { font-size: 18px; font-weight: 
 
 .map-name span { position: absolute; translate: -50% -50%; width: max-content; white-space: pre; text-align: center; font: 700 13px/1.1 'Hanken Grotesk Variable', sans-serif; color: #111a16; -webkit-text-stroke: 4px #fff; paint-order: stroke fill; } .map-name.street span { font-size: 14.5px; }
 .map-name.lot-no span { color: #a00050; font-size: 12px; } .map-name.buffer span { color: #16207a; font-size: 15px; background: #fff; padding: 2px 7px; border-radius: 6px; -webkit-text-stroke: 0; }
-.map-name.area span { color: #3a17b8; font-size: 13.5px; } .map-name.plan span { margin-top: 24px; } .map-name.expansion span { color: #33470a; } .map-name.considered span { color: #00533c; }
+.map-name.area span { color: #3a17b8; font-size: 13.5px; } .map-name.plan span { margin-top: 24px; } .map-name.expansion span { color: #33470a; } .map-name.considered span { color: #00533c; } .map-name.places span { color: #7a2a0c; }
 .map-name.project span { translate: -50% 14px; max-width: 150px; white-space: normal; color: inherit; background: #fffffff0; padding: 1px 5px; border-radius: 5px; -webkit-text-stroke: 0; }
 .map-name.district span { width: min-content; max-width: 130px; white-space: normal; font-size: 15px; background: #ffb000; color: #17130a; padding: 3px 7px; border-radius: 5px; -webkit-text-stroke: 0; }
 

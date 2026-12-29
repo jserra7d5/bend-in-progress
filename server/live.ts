@@ -16,6 +16,7 @@ const publish: Record<string, () => void> = {
   ugb: () => state.setAreas('ugb', growth.boundary('Urban growth boundary', cells.ugb.rows)),
   'expansion-areas': () => state.setAreas('expansion', growth.expansionAreas(cells.expansion.rows)),
   'considered-sites': () => state.setAreas('considered', growth.consideredSites(cells.considered.rows)),
+  'outside-places': () => state.setAreas('places', growth.outsidePlaces(cells.outsidePlaces.rows)),
   districts: () => { state.setDistricts(cells.districts.rows); rebuild() },
 }
 
