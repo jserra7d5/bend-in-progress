@@ -27,7 +27,9 @@ export class HttpError extends Error {
   }
 }
 
-export const getJson = async <T>(url: string): Promise<T> => (await get(url, undefined, 'application/json')).json() as Promise<T>
+/** Oregon.gov answers in XML unless JSON is asked for; TripCheck refuses anyone who accepts only JSON. */
+const JSON_FIRST = 'application/json, */*;q=0.1'
+export const getJson = async <T>(url: string): Promise<T> => (await get(url, undefined, JSON_FIRST)).json() as Promise<T>
 export const getText = async (url: string): Promise<string> => (await get(url)).text()
 
 /** Map with bounded concurrency, so we stay polite to public servers. */
